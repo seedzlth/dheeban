@@ -1,0 +1,865 @@
+import { createNet } from './net.js';
+import { ROUND_BONUS } from './engine.js';
+import { CATEGORIES } from './content.js';
+import { sounds, isMuted, setMuted, unlock } from './audio.js';
+import { dailyKey, dailyPrompts, judge, dailyStreak, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
+
+// ---------- Arabic copy (every visible string lives here) ----------
+const nf = (n) => Number(n).toLocaleString('ar-EG');
+const T = {
+  name: 'ذيبان',
+  tagline: 'مرّر الذئب قبل أن يعوي',
+  nickLabel: 'اسمك المستعار',
+  nickPh: 'اكتب اسمك',
+  avatarLabel: 'اختر شخصيتك',
+  createPrivate: 'غرفة خاصة',
+  createPublic: 'غرفة عامة',
+  joinTitle: 'الانضمام إلى غرفة',
+  codeLabel: 'رمز الغرفة',
+  join: 'انضم',
+  publicTitle: 'الغرف العامة',
+  publicEmpty: 'لا توجد غرف عامة الآن. أنشئ غرفة وادعُ أصدقاءك.',
+  waiting: 'في الانتظار',
+  playing: 'اللعبة جارية',
+  players: (a, b) => `${nf(a)} من ${nf(b)} لاعبين`,
+  connecting: 'جارٍ الاتصال بخدمة الغرف…',
+  offline: 'تعذّر الاتصال بخدمة الغرف. أعد تحميل الصفحة. وإذا كنت داخل Claude فتأكد أنك مسجّل الدخول.',
+  migrating: 'المضيف غادر. جارٍ اختيار مضيف جديد…',
+  inviteInfo: 'وصلتك دعوة إلى غرفة. اكتب اسمك ثم اضغط «انضم».',
+  errors: {
+    needNick: 'اكتب اسمك أولاً.',
+    'bad-code': 'رمز الغرفة أربعة أحرف أو أرقام.',
+    'no-room': 'لا توجد غرفة بهذا الرمز.',
+    full: 'الغرفة ممتلئة.',
+    offline: 'تعذّر الاتصال بخدمة الغرف.',
+    generic: 'تعذّر تنفيذ الطلب. حاول مرة أخرى.',
+  },
+  livesWord: 'الأرواح',
+  daily: 'التحدي اليومي',
+  dailyShort: 'سبعة أسئلة عامة جديدة كل يوم. العب وحدك الآن.',
+  dailyDesc: 'سبعة أسئلة عامة جديدة كل يوم، ونفسها لكل اللاعبين.',
+  dailyRules: [
+    'لكل سؤال ٢٥ ثانية. اذكر أكثر عدد ممكن من الإجابات.',
+    'الإجابة الشائعة ١٠ نقاط، والمتوسطة ٢٠، والنادرة ٣٥.',
+    'لا تكرر إجابة قلتها في نفس السؤال.',
+  ],
+  dailyStart: 'ابدأ التحدي',
+  dailyView: 'عرض النتيجة',
+  dailyDone: 'نتيجة اليوم',
+  qOf: (a, b) => `السؤال ${nf(a)} من ${nf(b)}`,
+  nextQ: 'السؤال التالي',
+  finishQ: 'أنهِ التحدي',
+  secondsWord: 'ثانية',
+  answeredTitle: 'إجاباتك',
+  noneYet: 'لم تجب بعد.',
+  yourScore: 'نقاطك',
+  back: 'رجوع',
+  total: 'المجموع',
+  streak: (n) => `${nf(n)} أيام متتالية`,
+  best: 'أفضل نتيجة',
+  noAnswers: 'بدون إجابات',
+  shareResult: 'نسخ النتيجة',
+  practice: 'تدريب بأسئلة عشوائية',
+  practiceLabel: 'وضع التدريب',
+  toHome: 'الرئيسية',
+  timeUp: 'انتهى الوقت',
+  shareText: (date, total, line) => `🐺 ذيبان، التحدي اليومي\n${date}\n${nf(total)} نقطة\n${line}`,
+  rare2: 'إجابة نادرة!',
+  soundOn: 'الصوت مفعّل',
+  soundOff: 'الصوت مكتوم',
+  leave: 'مغادرة',
+  roomCode: 'رمز الغرفة',
+  copyCode: 'نسخ الرمز',
+  copyLink: 'نسخ رابط الدعوة',
+  copied: 'تم النسخ',
+  copyFail: 'تعذّر النسخ تلقائياً. حدّد الرابط وانسخه يدوياً.',
+  inviteLink: 'رابط الدعوة',
+  lobbyPlayers: 'اللاعبون',
+  settings: 'إعدادات اللعبة',
+  categories: 'الفئات',
+  rounds: 'عدد الجولات',
+  speed: 'سرعة اللعب',
+  start: 'ابدأ اللعبة',
+  need2: 'تحتاج لاعبَين على الأقل لبدء اللعبة.',
+  hostWaits: 'بانتظار المضيف ليبدأ اللعبة.',
+  host: 'المضيف',
+  you: 'أنت',
+  spectatorTag: 'متفرج',
+  outTag: 'خرج',
+  roundOf: (a, b) => `الجولة ${nf(a)} من ${nf(b)}`,
+  yourTurn: 'دورك! اذكر إجابتك',
+  turnOf: (n) => `دور ${n}`,
+  spectator: 'أنت متفرج. ستنضم في الجولة القادمة.',
+  answerPh: 'اكتب إجابتك هنا',
+  answerLabel: 'إجابتك',
+  send: 'إرسال',
+  usedTitle: 'قيلت سابقاً',
+  usedEmpty: 'لم يُذكر شيء بعد.',
+  warn: 'الذئب يوشك أن يعوي!',
+  ok: (n, pts) => `${n} +${nf(pts)}`,
+  rare: 'إجابة نادرة! حياة إضافية',
+  unknown: 'هذه الإجابة ليست في القائمة.',
+  duplicate: 'قيلت من قبل.',
+  popped: (n) => `عوى الذئب على ${n}!`,
+  eliminated: (n) => `خرج ${n} من الجولة.`,
+  roundWinner: (n) => `فاز بالجولة ${n}`,
+  noWinner: 'انتهت الجولة بلا فائز',
+  bonus: (n) => `+${nf(n)} نقطة للفائز`,
+  nextSoon: 'الجولة القادمة بعد لحظات…',
+  over: 'انتهت اللعبة',
+  champion: 'البطل',
+  points: 'نقطة',
+  rematch: 'إعادة اللعب',
+  hostRematch: 'بانتظار المضيف لإعادة اللعب.',
+  speeds: { 20: 'سريع', 30: 'عادي', 45: 'مريح' },
+  less: 'أقل',
+  more: 'أكثر',
+};
+
+const AVATARS = [
+  ['🐺', 'ذئب'], ['🦅', 'صقر'], ['🐪', 'جمل'], ['🦌', 'مها'], ['🐎', 'خيل أصيلة'], ['🦊', 'فنك'],
+  ['🦉', 'بومة'], ['🌙', 'هلال'], ['☕', 'دلّة'], ['🌴', 'نخلة'], ['🦂', 'عقرب'], ['🏜️', 'صحراء'],
+];
+const SPEEDS = [20, 30, 45];
+
+// ---------- tiny DOM helpers (text always goes through textContent) ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function wolf(cls) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('class', cls || '');
+  s.setAttribute('viewBox', '0 0 120 120');
+  s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(SVGNS, 'use');
+  u.setAttribute('href', '#wolf');
+  s.append(u);
+  return s;
+}
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+};
+
+// ---------- app state ----------
+const app = document.getElementById('app');
+const statusEl = h('div', { class: 'stack', role: 'status', 'aria-live': 'polite' });
+const screenEl = h('div', { class: 'stack' });
+app.replaceChildren(statusEl, screenEl);
+document.documentElement.lang = 'ar';
+document.documentElement.dir = 'rtl';
+
+let net = null;
+let conn = 'wait'; // wait | ok | offline
+let view = null;
+let screenKey = '';
+let roomKey = '';
+let seenLast = -1;
+let celebrated = '';
+let wasMyTurn = false;
+let warnTimer = null;
+let toastTimer = null;
+let pendingCode = '';
+let profile = {
+  nick: store.get('dh-nick') || '',
+  avatar: store.get('dh-avatar') || AVATARS[0][0],
+};
+const home = {}; // refs to home screen elements
+let G = null;    // refs to game screen elements
+
+function mount(key, node) {
+  screenKey = key;
+  screenEl.replaceChildren(node);
+}
+
+// ---------- shared widgets ----------
+function muteButton() {
+  const b = h('button', { class: 'btn ghost small', type: 'button' });
+  const paint = () => { b.textContent = isMuted() ? T.soundOff : T.soundOn; b.setAttribute('aria-pressed', String(isMuted())); };
+  paint();
+  b.addEventListener('click', () => { unlock(); setMuted(!isMuted()); paint(); if (!isMuted()) sounds.join(); });
+  return b;
+}
+
+function topbar(inRoom, onLeave = () => leaveRoom(), leaveLabel = T.leave) {
+  return h('div', { class: 'topbar' },
+    h('div', { class: 'brand-mini' }, wolf(), T.name),
+    h('div', { class: 'row' },
+      muteButton(),
+      inRoom ? h('button', { class: 'btn ghost small', type: 'button', onclick: onLeave }, leaveLabel) : null));
+}
+
+function lifeDots(lives) {
+  const total = Math.max(2, lives);
+  const box = h('span', { class: 'lives', role: 'img', 'aria-label': `${T.livesWord} ${nf(Math.max(0, lives))}` });
+  for (let i = 0; i < total; i++) box.append(h('span', { class: i < lives ? 'life' : 'life lost' }));
+  return box;
+}
+
+function playerCard(p, v, { holder = false, showLives = false, showScore = false } = {}) {
+  const s = v.state;
+  const li = h('li', { class: ['player', holder ? 'holder' : '', p.id === v.me ? 'me' : '', showLives && !p.alive && !p.spectator ? 'out' : ''].join(' ').trim() });
+  if (holder) li.append(wolf('wolf-badge'));
+  li.append(h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar));
+  const nick = h('span', { class: 'nick' }, p.nick);
+  if (p.id === v.me) nick.append(h('span', { class: 'tag' }, T.you));
+  if (p.id === v.me && v.isHost) nick.append(h('span', { class: 'tag host' }, T.host));
+  li.append(nick);
+  const meta = h('span', { class: 'meta' });
+  if (showLives && p.spectator) meta.append(h('span', { class: 'tag' }, T.spectatorTag));
+  else if (showLives && !p.alive) meta.append(h('span', { class: 'tag' }, T.outTag));
+  else if (showLives) meta.append(lifeDots(p.lives));
+  if (showScore) meta.append(h('span', { class: 'score' }, `${nf(p.score)} ${T.points}`));
+  li.append(meta);
+  return li;
+}
+
+function setStatus() {
+  const msgs = [];
+  if (conn === 'wait') msgs.push(h('p', { class: 'banner info' }, T.connecting));
+  if (conn === 'offline' && !screenKey.startsWith('daily')) msgs.push(h('p', { class: 'banner' }, T.offline));
+  if (view && view.status === 'migrating') msgs.push(h('p', { class: 'banner info' }, T.migrating));
+  statusEl.replaceChildren(...msgs);
+}
+
+function confetti(n = 40) {
+  const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
+  const colors = ['#F4B942', '#2FD1C0', '#F3EFE6', '#FF6B4A'];
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = `${Math.random() * 0.5}s`;
+    p.style.animationDuration = `${1.3 + Math.random()}s`;
+    box.append(p);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3200);
+}
+function flashScreen() {
+  const f = h('div', { class: 'flash', 'aria-hidden': 'true' });
+  document.body.append(f);
+  setTimeout(() => f.remove(), 700);
+}
+
+// ---------- home ----------
+function homeScreen() {
+  home.error = h('p', { class: 'error', role: 'alert' });
+  home.nick = h('input', {
+    class: 'input', id: 'nick', type: 'text', maxlength: '16', autocomplete: 'nickname',
+    placeholder: T.nickPh, value: profile.nick,
+  });
+  home.code = h('input', {
+    class: 'input code ltr', id: 'room-code', type: 'text', maxlength: '4', autocapitalize: 'characters',
+    autocomplete: 'off', spellcheck: 'false', 'aria-label': T.codeLabel, value: pendingCode,
+  });
+  home.code.addEventListener('input', () => { home.code.value = home.code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+  home.code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); begin('join', home.code.value); } });
+  home.priv = h('button', { class: 'btn grow', type: 'button', onclick: () => begin('private') }, T.createPrivate);
+  home.pub = h('button', { class: 'btn alt grow', type: 'button', onclick: () => begin('public') }, T.createPublic);
+  home.joinBtn = h('button', { class: 'btn alt', type: 'button', onclick: () => begin('join', home.code.value) }, T.join);
+  home.list = h('div', { class: 'public-list' });
+  home.info = h('p', { class: 'banner info' }, T.inviteInfo);
+  home.info.hidden = !pendingCode;
+
+  const avatars = h('div', { class: 'avatars', role: 'group', 'aria-label': T.avatarLabel });
+  for (const [emoji, label] of AVATARS) {
+    const b = h('button', { class: 'avatar-btn', type: 'button', 'aria-label': label, 'aria-pressed': String(profile.avatar === emoji) }, emoji);
+    b.addEventListener('click', () => {
+      profile.avatar = emoji;
+      for (const x of avatars.children) x.setAttribute('aria-pressed', String(x === b));
+    });
+    avatars.append(b);
+  }
+
+  const node = h('div', { class: 'stack' },
+    topbar(false),
+    h('div', { class: 'home-grid' },
+    h('div', { class: 'stack home-side' },
+    h('header', { class: 'hero' }, wolf(), h('h1', null, T.name), h('p', null, T.tagline)),
+    home.info),
+    h('div', { class: 'stack' },
+    dailyCard(),
+    h('section', { class: 'card stack' },
+      h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick),
+      h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
+      home.error,
+      h('div', { class: 'row' }, home.priv, home.pub)),
+    h('section', { class: 'card' },
+      h('h2', null, T.joinTitle),
+      h('div', { class: 'row' }, h('div', { class: 'grow' }, home.code), home.joinBtn)),
+    h('section', { class: 'card' }, h('h2', null, T.publicTitle), home.list))));
+  paintHome();
+  renderPublic(net ? net.listPublic() : []);
+  return node;
+}
+
+function paintHome() {
+  if (!home.priv) return;
+  const off = conn !== 'ok';
+  for (const b of [home.priv, home.pub, home.joinBtn]) b.disabled = off;
+}
+
+function renderPublic(list) {
+  if (!home.list || screenKey !== 'home') return;
+  if (!list.length) { home.list.replaceChildren(h('p', { class: 'muted' }, T.publicEmpty)); return; }
+  home.list.replaceChildren(...list.map((r) => h('div', { class: 'public-item' },
+    h('div', { class: 'name' },
+      h('strong', null, r.host || T.name),
+      h('div', { class: 'muted small' }, `${r.phase === 'lobby' ? T.waiting : T.playing} — ${T.players(r.count, r.max)}`)),
+    h('button', { class: 'btn small alt', type: 'button', disabled: conn !== 'ok' || r.count >= r.max, onclick: () => begin('join', r.code) }, T.join))));
+}
+
+function showHome() {
+  mount('home', homeScreen());
+  setStatus();
+}
+
+async function begin(kind, code) {
+  if (!net || conn !== 'ok') return;
+  profile.nick = (home.nick ? home.nick.value : profile.nick).trim();
+  if (!profile.nick) { home.error.textContent = T.errors.needNick; home.nick.focus(); return; }
+  store.set('dh-nick', profile.nick);
+  store.set('dh-avatar', profile.avatar);
+  home.error.textContent = '';
+  unlock();
+  const buttons = [home.priv, home.pub, home.joinBtn];
+  buttons.forEach((b) => { b.disabled = true; });
+  const res = kind === 'join'
+    ? await net.joinRoom(code, profile)
+    : await net.createRoom({ categories: CATEGORIES.map((c) => c.id), rounds: 3, turnMax: 30 }, profile, { isPublic: kind === 'public' });
+  if (!res.ok) {
+    paintHome();
+    if (home.error && screenKey === 'home') home.error.textContent = T.errors[res.reason] || T.errors.generic;
+    return;
+  }
+  pendingCode = '';
+}
+
+function handleHash() {
+  const m = /^#r-([A-Za-z0-9]{4})$/.exec(location.hash);
+  if (!m) return;
+  const code = m[1].toUpperCase();
+  if (view && view.code === code) return;
+  pendingCode = code;
+  if (screenKey === 'home' && home.code) {
+    home.code.value = code;
+    home.info.hidden = false;
+    if (profile.nick && conn === 'ok') begin('join', code);
+    else home.nick.focus();
+  }
+}
+
+// ---------- lobby ----------
+function inviteLink(code) { return `${location.href.split('#')[0]}#r-${code}`; }
+
+function lobbyScreen(v) {
+  const s = v.state;
+  const link = inviteLink(v.code);
+  const linkBox = h('input', { class: 'input ltr', readonly: true, value: link, 'aria-label': T.inviteLink });
+  linkBox.addEventListener('focus', () => linkBox.select());
+  const note = h('p', { class: 'muted small', role: 'status' });
+  const copier = (text, btn) => async () => {
+    try { await navigator.clipboard.writeText(text); note.textContent = T.copied; btn.focus(); }
+    catch { linkBox.focus(); linkBox.select(); note.textContent = T.copyFail; }
+  };
+  const bCode = h('button', { class: 'btn alt small', type: 'button' }, T.copyCode);
+  const bLink = h('button', { class: 'btn alt small', type: 'button' }, T.copyLink);
+  bCode.addEventListener('click', copier(v.code, bCode));
+  bLink.addEventListener('click', copier(link, bLink));
+
+  const list = h('ul', { class: 'players' }, s.players.map((p) => playerCard(p, v)));
+
+  const apply = (patch) => net.setSettings({ categories: s.settings.categories, rounds: s.settings.rounds, turnMax: s.settings.turnMax, ...patch });
+  let settingsNode;
+  if (v.isHost) {
+    const chips = h('div', { class: 'chips' }, CATEGORIES.map((c) => {
+      const on = s.settings.categories.includes(c.id);
+      return h('button', {
+        class: 'chip', type: 'button', 'aria-pressed': String(on),
+        onclick: () => {
+          const next = on ? s.settings.categories.filter((x) => x !== c.id) : [...s.settings.categories, c.id];
+          if (next.length) apply({ categories: next });
+        },
+      }, c.title);
+    }));
+    const stepper = h('div', { class: 'stepper' },
+      h('button', { type: 'button', 'aria-label': T.less, disabled: s.settings.rounds <= 1, onclick: () => apply({ rounds: s.settings.rounds - 1 }) }, '−'),
+      h('output', null, nf(s.settings.rounds)),
+      h('button', { type: 'button', 'aria-label': T.more, disabled: s.settings.rounds >= 10, onclick: () => apply({ rounds: s.settings.rounds + 1 }) }, '+'));
+    const speeds = h('div', { class: 'chips' }, SPEEDS.map((t) => h('button', {
+      class: 'chip', type: 'button', 'aria-pressed': String(s.settings.turnMax === t), onclick: () => apply({ turnMax: t }),
+    }, T.speeds[t])));
+    settingsNode = h('section', { class: 'card' },
+      h('h2', null, T.settings),
+      h('div', { class: 'setting' }, h('span', null, T.categories), chips),
+      h('div', { class: 'setting' }, h('span', null, T.rounds), stepper),
+      h('div', { class: 'setting' }, h('span', null, T.speed), speeds));
+  } else {
+    const titles = CATEGORIES.filter((c) => s.settings.categories.includes(c.id)).map((c) => c.title).join('، ');
+    settingsNode = h('section', { class: 'card stack' },
+      h('h2', null, T.settings),
+      h('p', null, `${T.categories}: ${titles}`),
+      h('p', null, `${T.rounds}: ${nf(s.settings.rounds)}`),
+      h('p', null, `${T.speed}: ${T.speeds[s.settings.turnMax] || nf(s.settings.turnMax)}`));
+  }
+
+  const ready = s.players.length >= 2;
+  const startBtn = h('button', { class: 'btn', type: 'button', disabled: !ready, onclick: () => { unlock(); net.startGame(); } }, T.start);
+  return h('div', { class: 'stack' },
+    topbar(true),
+    h('div', { class: 'lobby-grid' },
+      h('div', { class: 'stack' },
+        h('section', { class: 'card code-box' },
+          h('span', { class: 'muted' }, T.roomCode),
+          h('div', { class: 'code-big ltr', 'aria-label': T.roomCode }, v.code),
+          h('div', { class: 'row center' }, bCode, bLink),
+          linkBox, note),
+        h('section', { class: 'card' }, h('h2', null, `${T.lobbyPlayers} (${nf(s.players.length)}/${nf(s.maxPlayers)})`), list)),
+      h('div', { class: 'stack' },
+        settingsNode,
+        v.isHost
+          ? h('div', { class: 'stack' }, startBtn, ready ? null : h('p', { class: 'muted' }, T.need2))
+          : h('p', { class: 'banner info' }, T.hostWaits))));
+}
+
+// ---------- game ----------
+function gameScreen(v) {
+  const r = {};
+  r.pill = h('span', { class: 'pill' });
+  r.cat = h('p', { class: 'kicker' });
+  r.prompt = h('h2', { class: 'prompt' });
+  r.turn = h('p', { class: 'turn' });
+  r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn);
+  r.input = h('input', {
+    class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
+    spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
+  });
+  r.send = h('button', { class: 'btn', type: 'submit' }, T.send);
+  r.form = h('form', { class: 'answer-form' }, r.input, r.send);
+  r.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = r.input.value.trim();
+    if (!t || r.input.disabled) return;
+    unlock();
+    net.sendAnswer(t);
+  });
+  r.toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+  r.players = h('ul', { class: 'players' });
+  r.used = h('div', { class: 'used' });
+  r.overlay = h('div', { class: 'overlay', hidden: true });
+  G = r;
+  return h('div', { class: 'stack' },
+    topbar(true),
+    h('div', { class: 'game-grid' },
+      h('div', { class: 'game-main' },
+        h('div', { class: 'stage' }, r.moon, r.form, r.toast),
+        h('section', null, h('h3', { class: 'section-title' }, T.usedTitle), r.used)),
+      h('section', { class: 'game-side' }, h('h3', { class: 'section-title' }, T.lobbyPlayers), r.players)),
+    r.overlay);
+}
+
+function toast(text, kind) {
+  if (!G) return;
+  G.toast.className = `toast ${kind || ''}`;
+  G.toast.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { if (G) G.toast.textContent = ''; }, 3200);
+}
+
+function setWarn(on) {
+  if (on && !warnTimer) { warnTimer = setInterval(() => sounds.tick(), 500); sounds.tick(); }
+  if (!on && warnTimer) { clearInterval(warnTimer); warnTimer = null; }
+}
+
+function nickOf(s, id) { const p = s.players.find((x) => x.id === id); return p ? p.nick : ''; }
+
+function onLast(v, last) {
+  const s = v.state;
+  const mine = last.by === v.me;
+  if (last.type === 'answer') {
+    if (mine) { G.input.value = ''; (last.tier === 3 ? sounds.rare : sounds.correct)(); if (last.tier === 3) confetti(24); }
+    else sounds.pass();
+    toast(`${T.ok(last.name, last.points)}${last.lifeGained ? ` — ${T.rare}` : ''}`, 'ok');
+  } else if (last.type === 'reject') {
+    if (!mine) return;
+    sounds.wrong();
+    toast(last.reason === 'duplicate' ? T.duplicate : T.unknown, 'bad');
+    G.form.classList.remove('shake');
+    void G.form.offsetWidth;
+    G.form.classList.add('shake');
+    G.input.select();
+  } else if (last.type === 'pop') {
+    sounds.pop();
+    flashScreen();
+    const n = nickOf(s, last.by);
+    toast(last.eliminated ? `${T.popped(n)} ${T.eliminated(n)}` : T.popped(n), 'pop');
+  }
+}
+
+function patchGame(v) {
+  const s = v.state;
+  const me = s.players.find((p) => p.id === v.me);
+  const holder = s.players.find((p) => p.id === s.turn);
+  const myTurn = s.phase === 'round' && s.turn === v.me;
+  G.pill.textContent = T.roundOf(s.round.no, s.round.total);
+  G.cat.textContent = s.round.category;
+  G.prompt.textContent = s.round.prompt;
+  G.turn.textContent = s.warn && s.phase === 'round' ? T.warn : !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
+  G.moon.classList.toggle('warn', !!s.warn && s.phase === 'round');
+  G.input.disabled = !myTurn;
+  if (!myTurn) G.input.value = '';
+  G.send.disabled = !myTurn;
+  G.players.replaceChildren(...s.players.map((p) => playerCard(p, v, { holder: p.id === s.turn && s.phase === 'round', showLives: true, showScore: true })));
+  G.used.replaceChildren(...(s.used.length ? s.used.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.usedEmpty)]));
+
+  if (myTurn && !wasMyTurn) { sounds.turn(); G.input.focus({ preventScroll: true }); }
+  wasMyTurn = myTurn;
+
+  if (s.phase === 'between') {
+    const w = s.players.find((p) => p.id === (s.result && s.result.winnerId));
+    G.overlay.replaceChildren(h('div', { class: 'box' },
+      w ? h('div', { class: 'face-xl', 'aria-hidden': 'true' }, w.avatar) : null,
+      h('h2', null, w ? T.roundWinner(w.nick) : T.noWinner),
+      w ? h('p', null, T.bonus(ROUND_BONUS)) : null,
+      h('p', { class: 'muted' }, T.nextSoon)));
+    G.overlay.hidden = false;
+  } else {
+    G.overlay.hidden = true;
+  }
+}
+
+function handleEvents(v) {
+  const s = v.state;
+  setWarn(!!s.warn && s.phase === 'round' && v.status !== 'migrating');
+  if (s.last && s.last.seq !== seenLast) { seenLast = s.last.seq; onLast(v, s.last); }
+  if (s.phase === 'between') {
+    const key = `${v.code}:r${s.round.no}`;
+    if (celebrated !== key) {
+      celebrated = key;
+      if (s.result && s.result.winnerId === v.me) { sounds.win(); confetti(); }
+    }
+  }
+}
+
+// ---------- results ----------
+function resultsScreen(v) {
+  const s = v.state;
+  const byId = new Map(s.players.map((p) => [p.id, p]));
+  const order = (s.ranking || []).map((id) => byId.get(id)).filter(Boolean);
+  const spot = (p, cls, label) => p && h('div', { class: `spot ${cls}` },
+    cls === 'first' ? h('span', { class: 'crown' }, T.champion) : null,
+    h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+    h('span', { class: 'nick' }, p.nick),
+    h('span', { class: 'muted small' }, `${nf(p.score)} ${T.points}`));
+  return h('div', { class: 'stack' },
+    topbar(true),
+    h('h2', { class: 'center-text' }, T.over),
+    h('div', { class: 'podium' }, spot(order[0], 'first'), spot(order[1], 'second'), spot(order[2], 'third')),
+    h('section', { class: 'card' },
+      h('ol', { class: 'rank' }, order.map((p, i) => h('li', null,
+        h('span', { class: 'no' }, nf(i + 1)),
+        h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+        h('span', { class: 'nick' }, p.nick),
+        h('strong', null, nf(p.score)))))),
+    v.isHost
+      ? h('button', { class: 'btn', type: 'button', onclick: () => net.rematch() }, T.rematch)
+      : h('p', { class: 'banner info' }, T.hostRematch));
+}
+
+// ---------- routing ----------
+function setHash(code) { try { if (location.hash !== `#r-${code}`) location.hash = `r-${code}`; } catch { /* ignore */ } }
+function clearHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ } }
+
+async function leaveRoom() {
+  setWarn(false);
+  await net.leave();
+  clearHash();
+  roomKey = '';
+  G = null;
+  if (screenKey !== 'home') showHome();
+}
+
+function onView(v) {
+  view = v;
+  setStatus();
+  if (screenKey.startsWith('daily')) return;
+  const s = v.state;
+  if (!v.code || !s) {
+    setWarn(false);
+    if (screenKey !== 'home') { roomKey = ''; G = null; showHome(); }
+    return;
+  }
+  if (roomKey !== v.code) {
+    roomKey = v.code;
+    seenLast = s.last ? s.last.seq : -1;
+    celebrated = '';
+    wasMyTurn = false;
+    setHash(v.code);
+    sounds.join();
+  }
+  if (s.phase === 'lobby') {
+    setWarn(false);
+    G = null;
+    mount(`${v.code}:lobby`, lobbyScreen(v));
+  } else if (s.phase === 'over') {
+    setWarn(false);
+    G = null;
+    mount(`${v.code}:over`, resultsScreen(v));
+    if (celebrated !== `${v.code}:over`) {
+      celebrated = `${v.code}:over`;
+      if (s.ranking && s.ranking[0] === v.me) sounds.win();
+      confetti(60);
+    }
+  } else {
+    if (screenKey !== `${v.code}:game`) mount(`${v.code}:game`, gameScreen(v));
+    patchGame(v);
+    handleEvents(v);
+  }
+}
+
+// ---------- daily challenge (solo) ----------
+const DSTORE = 'dh-daily';
+const SSTORE = 'dh-streak';
+const BSTORE = 'dh-best';
+const loadJSON = (k) => { try { return JSON.parse(store.get(k) || 'null'); } catch { return null; } };
+const todayRecord = () => { const r = loadJSON(DSTORE); return r && r.key === dailyKey() ? r : null; };
+function dateLabel() {
+  try { return new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-arab', { weekday: 'long', day: 'numeric', month: 'long' }); }
+  catch { return dailyKey(); }
+}
+let D = null; // the run in progress
+let R = null; // its DOM refs
+
+function stopDaily() {
+  if (D && D.timer) clearInterval(D.timer);
+  D = null;
+  R = null;
+}
+function exitDaily() { stopDaily(); showHome(); }
+
+function dailyCard() {
+  const rec = todayRecord();
+  return h('section', { class: 'card daily-card' },
+    h('div', { class: 'row' },
+      h('div', { class: 'grow' },
+        h('h2', null, T.daily),
+        h('p', { class: 'muted small' }, rec ? `${T.dailyDone}: ${nf(rec.total)} ${T.points}` : T.dailyShort)),
+      h('button', { class: 'btn', type: 'button', onclick: () => { unlock(); showDaily(); } }, rec ? T.dailyView : T.dailyStart)));
+}
+
+function showDaily() {
+  stopDaily();
+  const rec = todayRecord();
+  if (rec) { showDailyResults(rec, false); return; }
+  mount('daily-intro', h('div', { class: 'stack' },
+    topbar(true, exitDaily, T.back),
+    h('section', { class: 'card stack daily-intro' },
+      wolf('daily-wolf'),
+      h('h2', null, T.daily),
+      h('p', { class: 'muted' }, dateLabel()),
+      h('p', null, T.dailyDesc),
+      h('ul', { class: 'rules' }, T.dailyRules.map((r) => h('li', null, r))),
+      h('button', { class: 'btn', type: 'button', onclick: () => { unlock(); startDaily(false); } }, T.dailyStart))));
+  setStatus();
+}
+
+function startDaily(practice) {
+  stopDaily();
+  const key = dailyKey();
+  D = {
+    practice, key, prompts: dailyPrompts(practice ? `practice:${Math.random()}` : key),
+    i: -1, total: 0, per: [], cur: null, used: null, timer: null, deadline: 0, lastSec: -1,
+  };
+  nextQuestion();
+}
+
+const catTitleOf = (p) => (CATEGORIES.find((c) => c.prompts.some((x) => x.id === p.id)) || {}).title || '';
+
+function endQuestion() {
+  if (!D) return;
+  clearInterval(D.timer);
+  D.timer = null;
+  if (D.cur) D.per.push(D.cur);
+  D.cur = null;
+  nextQuestion();
+}
+
+function nextQuestion() {
+  D.i++;
+  if (D.i >= D.prompts.length) { finishDaily(); return; }
+  const p = D.prompts[D.i];
+  D.cur = { text: p.text, category: catTitleOf(p), names: [], pts: 0 };
+  D.used = new Set();
+  D.lastSec = -1;
+  mount(`daily-q${D.i}`, dailyScreen(p));
+  setStatus();
+  D.deadline = Date.now() + DAILY_SECONDS * 1000;
+  D.timer = setInterval(dailyTick, 100);
+  dailyTick();
+  R.input.focus({ preventScroll: true });
+}
+
+function dailyScreen(p) {
+  const r = {};
+  r.pill = h('span', { class: 'pill' }, T.qOf(D.i + 1, D.prompts.length));
+  r.secs = h('span', { class: 'secs' });
+  r.bar = h('i');
+  r.timer = h('div', { class: 'timer', role: 'img', 'aria-label': T.secondsWord }, r.bar);
+  r.moon = h('section', { class: 'moon' },
+    h('div', { class: 'row center' }, r.pill),
+    h('p', { class: 'kicker' }, D.cur.category),
+    h('h2', { class: 'prompt' }, p.text),
+    h('div', { class: 'timer-row' }, r.timer, h('span', { class: 'secs-wrap' }, r.secs, ' ', T.secondsWord)));
+  r.input = h('input', {
+    class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
+    spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
+  });
+  r.form = h('form', { class: 'answer-form' }, r.input, h('button', { class: 'btn', type: 'submit' }, T.send));
+  r.toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+  r.chips = h('div', { class: 'used' });
+  r.score = h('div', { class: 'big-score small-score' });
+  r.steps = h('ol', { class: 'steps' });
+  r.next = h('button', { class: 'btn alt', type: 'button', onclick: () => endQuestion() }, D.i + 1 >= D.prompts.length ? T.finishQ : T.nextQ);
+  r.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!D) return;
+    const text = r.input.value;
+    const res = judge(p, D.used, text);
+    if (res.ok) {
+      D.cur.names.push(res.name);
+      D.cur.pts += res.points;
+      D.total += res.points;
+      r.input.value = '';
+      (res.tier === 3 ? sounds.rare : sounds.correct)();
+      if (res.tier === 3) confetti(20);
+      dailyToast(`${res.name} +${nf(res.points)}${res.tier === 3 ? ` ${T.rare2}` : ''}`, 'ok');
+      paintDaily();
+    } else if (res.reason !== 'empty') {
+      sounds.wrong();
+      dailyToast(res.reason === 'duplicate' ? T.duplicate : T.unknown, 'bad');
+      r.form.classList.remove('shake');
+      void r.form.offsetWidth;
+      r.form.classList.add('shake');
+      r.input.select();
+    }
+  });
+  R = r;
+  paintDaily();
+  return h('div', { class: 'stack' },
+    topbar(true, exitDaily, T.back),
+    h('div', { class: 'game-grid' },
+      h('div', { class: 'game-main' },
+        h('div', { class: 'stage' }, r.moon, r.form, r.toast),
+        h('section', null, h('h3', { class: 'section-title' }, T.answeredTitle), r.chips),
+        r.next),
+      h('section', { class: 'game-side card' },
+        h('h3', { class: 'section-title' }, T.yourScore), r.score, r.steps)));
+}
+
+let dToastTimer = null;
+function dailyToast(text, kind) {
+  if (!R) return;
+  R.toast.className = `toast ${kind || ''}`;
+  R.toast.textContent = text;
+  clearTimeout(dToastTimer);
+  dToastTimer = setTimeout(() => { if (R) R.toast.textContent = ''; }, 2500);
+}
+
+function paintDaily() {
+  if (!D || !R) return;
+  R.score.textContent = nf(D.total);
+  R.chips.replaceChildren(...(D.cur.names.length
+    ? D.cur.names.map((n) => h('span', { class: 'chip' }, n))
+    : [h('span', { class: 'muted small' }, T.noneYet)]));
+  R.steps.replaceChildren(...D.prompts.map((_, i) => {
+    const done = i < D.per.length;
+    const state = i === D.i ? 'now' : done ? 'done' : '';
+    return h('li', { class: state }, done ? `${nf(D.per[i].pts)}` : i === D.i ? `${nf(D.cur.pts)}` : '·');
+  }));
+}
+
+function dailyTick() {
+  if (!D || !R) return;
+  const left = Math.max(0, D.deadline - Date.now());
+  R.bar.style.width = `${(left / (DAILY_SECONDS * 1000)) * 100}%`;
+  const sec = Math.ceil(left / 1000);
+  R.secs.textContent = nf(sec);
+  R.timer.classList.toggle('low', left <= 5000);
+  if (left <= 5000 && left > 0 && sec !== D.lastSec) { D.lastSec = sec; sounds.tick(); }
+  if (left <= 0) { sounds.pop(); endQuestion(); }
+}
+
+function finishDaily() {
+  const rec = { key: D.key, total: D.total, per: D.per };
+  const practice = D.practice;
+  stopDaily();
+  if (!practice) {
+    store.set(DSTORE, JSON.stringify(rec));
+    const prev = loadJSON(SSTORE);
+    store.set(SSTORE, JSON.stringify({ last: rec.key, count: dailyStreak(prev, rec.key) }));
+    if (rec.total > Number(store.get(BSTORE) || 0)) store.set(BSTORE, String(rec.total));
+  }
+  sounds.win();
+  confetti(50);
+  showDailyResults(rec, practice);
+}
+
+function showDailyResults(rec, practice) {
+  stopDaily();
+  const streak = practice ? null : loadJSON(SSTORE);
+  const best = Number(store.get(BSTORE) || 0);
+  const note = h('p', { class: 'muted small', role: 'status' });
+  const line = rec.per.map((q, i) => `${nf(i + 1)}) ${nf(q.pts)}`).join('  ');
+  const copy = h('button', { class: 'btn small', type: 'button' }, T.shareResult);
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(T.shareText(dateLabel(), rec.total, line)); note.textContent = T.copied; }
+    catch { note.textContent = T.copyFail; }
+  });
+  mount('daily-results', h('div', { class: 'stack' },
+    topbar(true, exitDaily, T.back),
+    h('section', { class: 'card center-block' },
+      h('p', { class: 'muted' }, practice ? T.practiceLabel : dateLabel()),
+      h('div', { class: 'big-score' }, nf(rec.total)),
+      h('p', null, T.points),
+      streak && streak.count > 1 ? h('p', { class: 'streak' }, T.streak(streak.count)) : null,
+      best ? h('p', { class: 'muted small' }, `${T.best}: ${nf(best)}`) : null,
+      h('div', { class: 'row center' },
+        copy,
+        h('button', { class: 'btn alt small', type: 'button', onclick: () => { unlock(); startDaily(true); } }, T.practice),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: exitDaily }, T.toHome)),
+      note),
+    h('section', { class: 'card' },
+      h('ol', { class: 'dq' }, rec.per.map((q) => h('li', null,
+        h('div', { class: 'dq-head' }, h('strong', null, q.text), h('span', { class: 'score' }, `${nf(q.pts)} ${T.points}`)),
+        h('div', { class: 'used' }, q.names.length ? q.names.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.noAnswers)])))))));
+  setStatus();
+}
+
+// ---------- boot ----------
+showHome();
+(async () => {
+  let room = null;
+  try { room = window.claude ? await window.claude.use('room') : null; } catch { room = null; }
+  net = createNet(room);
+  net.onState(onView);
+  net.onPublic(renderPublic);
+  conn = room ? 'ok' : 'offline';
+  setStatus();
+  paintHome();
+  renderPublic(net.listPublic());
+  handleHash();
+})();
+window.addEventListener('hashchange', handleHash);
