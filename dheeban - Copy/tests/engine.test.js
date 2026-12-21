@@ -13,12 +13,12 @@ function game(settings = {}, n = 3) {
 }
 const fresh = (g) => g.prompt.entries.find((x) => !g.used.includes(x.id) && x.tier === 1) || g.prompt.entries.find((x) => !g.used.includes(x.id));
 
-test('defaults: 3 hearts, fuse 10-30 s, 8 s minimum turn, 600 points per heart', () => {
+test('defaults: 3 hearts, fuse 10-30 s, 8 s minimum turn, 300 points per heart', () => {
   const g = game();
   assert.ok(g.players.every((p) => p.lives === 3));
   assert.deepEqual(
     { turnMax: g.settings.turnMax, minTurn: g.settings.minTurn, maxLives: g.settings.maxLives, meterTarget: g.settings.meterTarget },
-    { turnMax: 30, minTurn: 8, maxLives: 5, meterTarget: 600 },
+    { turnMax: 30, minTurn: 8, maxLives: 5, meterTarget: 300 },
   );
   const fuse = g.fuseEnd - COUNTDOWN_MS;
   assert.ok(fuse >= 10000 && fuse <= 30000);
