@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGame, addPlayer, start, submit, tick, configure, publicState, rematch,
+  createGame, addPlayer, removePlayer, restoreGame, start, submit, tick, configure, publicState, rematch,
   COUNTDOWN_MS, POP_FREEZE_MS, CATEGORY_THRESHOLD, METER_BY_TIER,
 } from '../src/engine.js';
 
@@ -104,4 +104,44 @@ test('host settings are clamped to their ranges', () => {
   assert.equal(g.settings.maxLives, 2);
   assert.equal(g.settings.lives, 2);
   assert.equal(g.settings.meterTarget, 100);
+});
+
+test('only the player holding the wolf can answer', () => {
+  const g = game();
+  const other = g.players.find((p) => p.id !== g.turn).id;
+  assert.equal(submit(g, other, fresh(g).names[0], COUNTDOWN_MS + 1).reason, 'not_turn');
+});
+
+test('if the holder leaves, the wolf moves on with at least the minimum turn', () => {
+  const g = game();
+  const t = g.fuseEnd - 1000;
+  const holder = g.turn;
+  removePlayer(g, holder, t);
+  assert.notEqual(g.turn, holder);
+  assert.ok(g.players.some((p) => p.id === g.turn && p.alive));
+  assert.ok(g.fuseEnd - t >= g.settings.minTurn * 1000);
+  assert.equal(g.phase, 'round');
+});
+
+test('when everyone else leaves, the last player wins', () => {
+  const g = game();
+  removePlayer(g, 'b', COUNTDOWN_MS + 10);
+  removePlayer(g, 'c', COUNTDOWN_MS + 20);
+  assert.equal(g.phase, 'over');
+  assert.equal(g.result.winnerId, 'a');
+});
+
+test('a new host keeps the question, the turn and the answers already given', () => {
+  const g = game();
+  const t = COUNTDOWN_MS + 1;
+  const said = fresh(g);
+  submit(g, g.turn, said.names[0], t);
+  const st = publicState(g);
+  const h = restoreGame(st, () => 0.5, undefined, t + 500);
+  assert.equal(h.phase, 'round');
+  assert.equal(h.prompt.id, g.prompt.id);
+  assert.equal(h.turn, g.turn);
+  assert.equal(submit(h, h.turn, said.names[0], t + 600).reason, 'duplicate');
+  const left = h.fuseEnd - (t + 500);
+  assert.ok(left >= 10000 && left <= 30000);
 });

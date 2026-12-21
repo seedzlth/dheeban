@@ -18,10 +18,19 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.svg'
 
 const byteLen = (o) => Buffer.byteLength(JSON.stringify(o));
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// The visitor's address as the hosting proxies saw it. The FIRST X-Forwarded-For entry is
+// whatever the browser chose to send, so it is never trusted: proxies append, so the last entry
+// is the one the platform's own proxy added. Cloudflare (in front of Render) sets the
+// cf-connecting-ip / true-client-ip headers itself.
+const header = (headers, name) => (typeof headers[name] === 'string' ? headers[name].trim() : '');
 const clientIp = (headers, fallback) => {
-  const fwd = headers['x-forwarded-for'];
-  return (typeof fwd === 'string' && fwd.split(',')[0].trim()) || fallback || '?';
+  const direct = header(headers, 'cf-connecting-ip') || header(headers, 'true-client-ip');
+  if (direct) return direct;
+  const fwd = header(headers, 'x-forwarded-for').split(',').map((x) => x.trim()).filter(Boolean);
+  return fwd[fwd.length - 1] || fallback || '?';
 };
+const LOBBY_MIN_MS = 1000; // a socket may change its lobby advert at most once a second
+const MAX_ADV_BYTES = 200;
 
 // Analytics snippet, switched on by environment variables set in Render (no code change needed):
 // CF_ANALYTICS_TOKEN = the token Cloudflare Web Analytics gives, GA_ID = a Google Analytics id (G-XXXX).
@@ -63,14 +72,15 @@ function createStats() {
   };
 }
 
-function statsPage(online, since, days) {
+function statsPage(online, since, days, seenAs) {
   const rows = days.map((d) => `<tr><td>${esc(d.day)}</td><td>${d.visitors}</td><td>${d.views}</td><td>${d.games}</td><td>${d.peak}</td></tr>`).join('');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>إحصائيات ذيبان</title><style>body{font:16px system-ui;background:#0A1128;color:#eee;margin:0;padding:24px}h1{color:#F4B942}.big{font-size:56px;color:#2FD1C0;margin:0}
 table{border-collapse:collapse;width:100%;max-width:640px;margin-top:16px}td,th{border:1px solid #2B3C73;padding:8px;text-align:center}th{background:#111B3D}.muted{color:#9aa}</style></head><body>
 <h1>إحصائيات ذيبان</h1><p class="muted">متصل الحين</p><p class="big">${online}</p>
 <table><tr><th>اليوم (UTC)</th><th>زوار</th><th>مرات فتح الصفحة</th><th>ألعاب بدأت</th><th>أعلى عدد متصل</th></tr>${rows}</table>
-<p class="muted">الأرقام تبدأ من الصفر كل ما يعيد السيرفر تشغيله. آخر تشغيل: ${esc(since)} (UTC)</p></body></html>`;
+<p class="muted">الأرقام تبدأ من الصفر كل ما يعيد السيرفر تشغيله. آخر تشغيل: ${esc(since)} (UTC)</p>
+<p class="muted">عنوانك كما يشوفه السيرفر: ${esc(seenAs)}</p></body></html>`;
 }
 const validName = (n) => n === '' || (typeof n === 'string' && ROOM_RE.test(n));
 
@@ -105,7 +115,7 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
       const want = Buffer.from(statsKey);
       if (!statsKey || given.length !== want.length || !timingSafeEqual(given, want)) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(statsPage(io ? io.of('/').sockets.size : 0, since, stats.days()));
+      res.end(statsPage(io ? io.of('/').sockets.size : 0, since, stats.days(), clientIp(req.headers, req.socket.remoteAddress)));
       return;
     }
     const file = path === '/' ? 'index.html' : path.slice(1);
@@ -125,6 +135,19 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
   const perIp = new Map(); // ip -> open sockets
   const isEmpty = (p) => !p || Object.keys(p).length === 0;
   const roomPhase = new Map(); // room name -> last game phase the host published (to count games)
+  // Who may run each game room. The host's browser runs the game, so only the owner's `host` and
+  // `st` (game state) keys are relayed: a guest can no longer claim to be host or fake the state.
+  // The owner is the room's first member; when the owner leaves, the next owner is the member the
+  // clients themselves pick (lowest id among seated players), so server and clients agree.
+  const owners = new Map(); // room name -> socket id, or null while the room waits for a new host
+  const OWNER_KEYS = ['host', 'st'];
+  const ownsRoom = (id, code) => typeof code === 'string' && owners.get(`dh-${code.toLowerCase()}`) === id;
+  const mayClaim = (name, id, members, patch) => {
+    if (owners.get(name) === id) return true;
+    if (owners.get(name) !== null) return false;
+    const seated = [...members].filter(([pid, pr]) => (pid === id ? (patch.p ?? pr.p) : pr.p)).map(([pid]) => pid).sort();
+    return seated[0] === id;
+  };
 
   // "Online now": everyone connected, sent to all only when the number changes.
   let lastOnline = -1;
@@ -158,6 +181,7 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
       const members = rooms.get(name) || new Map();
       const cap = name === '' ? MAX_LOBBY_PEERS : MAX_PEERS_PER_ROOM;
       if (!members.has(socket.id) && members.size >= cap) return reply({ error: 'room-full' });
+      if (name !== '' && !members.size) owners.set(name, socket.id);
       rooms.set(name, members);
       members.set(socket.id, members.get(socket.id) || {});
       joined.add(name);
@@ -175,18 +199,61 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
       leave(name);
     });
 
-    socket.on('presence', (msg) => {
-      if (!allowed() || !msg || !joined.has(msg.name)) return;
-      const members = rooms.get(msg.name);
-      const next = applyPatch(members.get(socket.id) || {}, msg.patch);
+    // Lobby adverts are coalesced: at most one change a second; a newer one replaces a waiting one.
+    let lobbyPending = null;
+    let lobbyTimer = null;
+    let lobbyLast = 0;
+    const lobbyFlush = () => {
+      lobbyTimer = null;
+      const patch = lobbyPending;
+      lobbyPending = null;
+      if (!patch || !joined.has('')) return;
+      lobbyLast = Date.now();
+      relay('', patch);
+    };
+
+    function relay(name, patch) {
+      const members = rooms.get(name);
+      const next = applyPatch(members.get(socket.id) || {}, patch);
       if (!next) return;
       members.set(socket.id, next);
       const ph = next.st && typeof next.st.phase === 'string' ? next.st.phase : null;
-      if (ph && msg.name !== '') {
-        if (ph === 'round' && roomPhase.get(msg.name) === 'lobby') stats.game();
-        roomPhase.set(msg.name, ph);
+      if (ph && name !== '') {
+        if (ph === 'round' && roomPhase.get(name) === 'lobby') stats.game();
+        roomPhase.set(name, ph);
       }
-      socket.to(`r:${msg.name}`).emit('pres', { name: msg.name, peer: socket.id, presence: next });
+      socket.to(`r:${name}`).emit('pres', { name, peer: socket.id, presence: next });
+    }
+
+    socket.on('presence', (msg) => {
+      if (!allowed() || !msg || !joined.has(msg.name)) return;
+      const patch = msg.patch;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return;
+      if (msg.name === '') {
+        // The lobby carries nothing but adverts of rooms this socket really hosts.
+        const keys = Object.keys(patch);
+        if (keys.length !== 1 || keys[0] !== 'adv') return;
+        const adv = patch.adv;
+        if (adv !== null) {
+          if (!adv || typeof adv !== 'object' || !ownsRoom(socket.id, adv.c)) return;
+          try { if (byteLen(adv) > MAX_ADV_BYTES) return; } catch { return; }
+        }
+        lobbyPending = patch;
+        const wait = lobbyLast + LOBBY_MIN_MS - Date.now();
+        if (wait <= 0) lobbyFlush();
+        else if (!lobbyTimer) lobbyTimer = setTimeout(lobbyFlush, wait);
+        return;
+      }
+      const members = rooms.get(msg.name);
+      let clean = patch;
+      if (OWNER_KEYS.some((k) => patch[k] != null) && !mayClaim(msg.name, socket.id, members, patch)) {
+        clean = { ...patch };
+        for (const k of OWNER_KEYS) if (clean[k] != null) delete clean[k];
+        if (!Object.keys(clean).length) return;
+      } else if (patch.host != null && owners.get(msg.name) === null) {
+        owners.set(msg.name, socket.id);
+      }
+      relay(msg.name, clean);
     });
 
     function leave(name) {
@@ -196,13 +263,22 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
       const silent = members && isEmpty(members.get(socket.id));
       if (members) {
         members.delete(socket.id);
-        if (!members.size) { rooms.delete(name); roomPhase.delete(name); }
+        if (!members.size) { rooms.delete(name); roomPhase.delete(name); owners.delete(name); }
+        else if (owners.get(name) === socket.id) owners.set(name, null);
       }
       if (!silent) io.to(`r:${name}`).emit('left', { name, peer: socket.id });
+      // A host that leaves its room also stops advertising it.
+      const lobby = rooms.get('');
+      const mine = lobby && lobby.get(socket.id);
+      if (name !== '' && mine && mine.adv && `dh-${String(mine.adv.c).toLowerCase()}` === name) {
+        lobbyPending = null;
+        relay('', { adv: null });
+      }
     }
 
     socket.on('disconnect', () => {
       clearInterval(refill);
+      clearTimeout(lobbyTimer);
       const n = (perIp.get(socket.data.ip) || 1) - 1;
       if (n > 0) perIp.set(socket.data.ip, n); else perIp.delete(socket.data.ip);
       for (const name of [...joined]) leave(name);

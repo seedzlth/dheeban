@@ -25,6 +25,7 @@ export const CATEGORY_THRESHOLD = 8;
 export const COUNTDOWN_MS = 3000;
 export const POP_FREEZE_MS = 1500;
 export const CATEGORY_SWAP_MS = 1300;
+export const AWAY_GRACE_MS = 60000; // a player who drops out keeps their seat this long
 
 const clamp = (n, lo, hi, d) => (Number.isFinite(+n) ? Math.min(hi, Math.max(lo, Math.round(+n))) : d);
 
@@ -86,14 +87,19 @@ function newFuseMs(g) {
   return (lo + Math.floor(g.rng() * (hi - lo + 1))) * 1000;
 }
 
+// Next player in seat order. Players who dropped out (away) are skipped while anyone
+// present is still in the game.
 function nextAliveAfter(g, id) {
   const all = g.players;
   const i = all.findIndex((p) => p.id === id);
+  let fallback = null;
   for (let k = 1; k <= all.length; k++) {
     const p = all[(i + k + all.length) % all.length];
-    if (p.alive && p.id !== id) return p.id;
+    if (!p.alive || p.id === id) continue;
+    if (!p.away) return p.id;
+    if (!fallback) fallback = p.id;
   }
-  return null;
+  return fallback;
 }
 
 // The next holder inherits the remaining time, but never less than the minimum turn.
@@ -128,7 +134,7 @@ function pickPrompt(g, why) {
 
 const threshold = (g) => Math.min(CATEGORY_THRESHOLD, g.prompt ? g.prompt.entries.length : CATEGORY_THRESHOLD);
 
-export function addPlayer(g, { id, nick, avatar }) {
+export function addPlayer(g, { id, nick, avatar, tag }) {
   if (player(g, id) || g.players.length >= MAX_PLAYERS) return false;
   g.players.push({
     id,
@@ -141,6 +147,8 @@ export function addPlayer(g, { id, nick, avatar }) {
     pops: 0,
     place: null,
     alive: false,
+    away: false,
+    tag: typeof tag === 'string' ? tag.slice(0, 12) : '',
     spectator: g.phase !== 'lobby',
   });
   bump(g);
@@ -192,6 +200,33 @@ export function start(g, now) {
   g.turn = g.players[(g.gameNo - 1) % g.players.length].id;
   freeze(g, now, COUNTDOWN_MS, 'countdown');
   g.fuseEnd = g.freezeUntil + newFuseMs(g);
+  bump(g);
+  return true;
+}
+
+// A player whose connection dropped stays seated, marked away; if they held the wolf it
+// moves on at once so nobody waits for them.
+export function setAway(g, id, away, now = g.clock) {
+  const p = player(g, id);
+  if (!p || p.away === !!away) return false;
+  g.clock = Math.max(g.clock, now);
+  p.away = !!away;
+  if (p.away && g.phase === 'round' && g.turn === id) {
+    const next = nextAliveAfter(g, id);
+    if (next && next !== id) { g.turn = next; passFuse(g, g.clock); }
+  }
+  bump(g);
+  return true;
+}
+
+// The player came back on a new connection: same seat, hearts and points, new id.
+export function rekey(g, oldId, newId, now = g.clock) {
+  const p = player(g, oldId);
+  if (!p || player(g, newId)) return false;
+  p.id = newId;
+  if (g.turn === oldId) g.turn = newId;
+  if (g.result && g.result.winnerId === oldId) g.result.winnerId = newId;
+  setAway(g, newId, false, now);
   bump(g);
   return true;
 }
@@ -300,7 +335,7 @@ export function publicState(g) {
       : null,
     players: g.players.map((p) => ({
       id: p.id, nick: p.nick, avatar: p.avatar, lives: p.lives, score: p.score, meter: p.meter,
-      answers: p.answers, pops: p.pops, place: p.place, alive: p.alive, spectator: p.spectator,
+      answers: p.answers, pops: p.pops, place: p.place, alive: p.alive, spectator: p.spectator, away: !!p.away, tag: p.tag || '',
     })),
     turn: g.turn,
     used: g.usedNames.slice(),
@@ -336,7 +371,7 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   g.phase = st.phase === 'between' ? 'round' : st.phase;
   g.clock = now;
   g.seq = st.seq || 0;
-  g.players = st.players.map((p) => ({ meter: 0, answers: 0, pops: 0, place: null, ...p }));
+  g.players = st.players.map((p) => ({ meter: 0, answers: 0, pops: 0, place: null, away: false, ...p }));
   g.turn = st.turn;
   g.last = st.last;
   g.result = st.result;

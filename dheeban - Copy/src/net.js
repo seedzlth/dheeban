@@ -1,7 +1,7 @@
 import { CATEGORIES } from './content.js';
 import {
   createGame, addPlayer, removePlayer, start, submit, tick, nextRound, rematch as engineRematch,
-  publicState, configure, restoreGame, MAX_PLAYERS,
+  publicState, configure, restoreGame, setAway, rekey, MAX_PLAYERS, AWAY_GRACE_MS,
 } from './engine.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -18,6 +18,22 @@ const roomName = (code) => `dh-${code.toLowerCase()}`;
 const byPeer = (a, b) => (a.peer < b.peer ? -1 : a.peer > b.peer ? 1 : 0);
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const byteLen = (o) => new TextEncoder().encode(JSON.stringify(o)).length;
+
+// Each browser tab keeps a private random id across reloads (profile.pid). Only a short hash of
+// it is published, so a player who drops out can be recognised when they come back without
+// letting others read the id and take their seat.
+export function seatTag(pid) {
+  if (typeof pid !== 'string' || pid.length < 8) return '';
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < pid.length; i++) {
+    const c = pid.charCodeAt(i);
+    a = Math.imul(a ^ c, 16777619) >>> 0;
+    b = Math.imul(b ^ c, 2246822519) >>> 0;
+  }
+  return (a.toString(36) + b.toString(36)).slice(0, 12);
+}
+const presenceOf = (profile) => ({ nick: profile.nick, avatar: profile.avatar, pid: typeof profile.pid === 'string' ? profile.pid.slice(0, 40) : '' });
 
 function fit(st) {
   if (byteLen(st) <= STATE_BUDGET) return st;
@@ -63,7 +79,7 @@ export function createNet(room, opts = {}) {
     return {
       code, nroom, isPublic, status: 'connecting', me: null, isHost: false, game: null,
       state: null, hadHost: false, seen: new Map(), myN: 0, timer: null, unsub: null,
-      lastSeq: -1, lastAdv: '', betweenAt: null,
+      lastSeq: -1, lastAdv: '', betweenAt: null, awaySince: new Map(),
     };
   }
 
@@ -100,11 +116,29 @@ export function createNet(room, opts = {}) {
     for (const p of players) {
       try {
         if (!g.players.some((x) => x.id === p.peer)) {
-          addPlayer(g, { id: p.peer, nick: str(p.presence.p.nick, 40), avatar: str(p.presence.p.avatar, 8) });
+          const tag = seatTag(p.presence.p.pid);
+          const back = tag && g.players.find((x) => x.tag === tag && !present.has(x.id));
+          if (back) {
+            ctx.awaySince.delete(back.id);
+            rekey(g, back.id, p.peer, t);
+          } else {
+            addPlayer(g, { id: p.peer, nick: str(p.presence.p.nick, 40), avatar: str(p.presence.p.avatar, 8), tag });
+          }
         }
       } catch { /* one bad peer must not block the others */ }
     }
-    for (const gp of [...g.players]) if (!present.has(gp.id)) removePlayer(g, gp.id, t);
+    // Mid-game, a player who drops out keeps their seat for a while (marked away) so a reload
+    // or a phone switching apps does not cost them the game. Elsewhere they simply leave.
+    for (const gp of [...g.players]) {
+      if (present.has(gp.id)) continue;
+      if (g.phase === 'round' && !gp.spectator) {
+        setAway(g, gp.id, true, t);
+        if (!ctx.awaySince.has(gp.id)) ctx.awaySince.set(gp.id, t);
+      } else {
+        ctx.awaySince.delete(gp.id);
+        removePlayer(g, gp.id, t);
+      }
+    }
     for (const p of players) {
       try {
         const a = p.presence.a;
@@ -121,6 +155,9 @@ export function createNet(room, opts = {}) {
     if (!ctx || !ctx.isHost) return;
     const g = ctx.game;
     const t = now();
+    for (const [id, since] of [...ctx.awaySince]) {
+      if (t - since >= AWAY_GRACE_MS || !g.players.some((p) => p.id === id)) { ctx.awaySince.delete(id); removePlayer(g, id, t); }
+    }
     tick(g, t);
     if (g.phase === 'between') {
       if (ctx.betweenAt == null) ctx.betweenAt = t;
@@ -138,6 +175,7 @@ export function createNet(room, opts = {}) {
     ctx.seen = new Map(players.map((p) => [p.peer, p.presence.a ? p.presence.a.n : 0]));
     ctx.betweenAt = null;
     ctx.lastSeq = -1;
+    ctx.awaySince = new Map();
     if (tickMs > 0) ctx.timer = setInterval(pump, tickMs);
     ctx.nroom.presence({ host: 1 });
   }
@@ -212,8 +250,8 @@ export function createNet(room, opts = {}) {
     if (!self || ctx !== mine) return { ok: false, reason: 'offline' };
     mine.me = self.peer;
     const g = createGame(settings, rng);
-    addPlayer(g, { id: mine.me, nick: profile.nick, avatar: profile.avatar });
-    await nroom.presence({ p: { nick: profile.nick, avatar: profile.avatar } });
+    addPlayer(g, { id: mine.me, nick: profile.nick, avatar: profile.avatar, tag: seatTag(profile.pid) });
+    await nroom.presence({ p: presenceOf(profile) });
     becomeHost(g, []);
     publish();
     return { ok: true, code };
@@ -228,7 +266,7 @@ export function createNet(room, opts = {}) {
     ctx = newCtx(code, nroom);
     const mine = ctx;
     mine.unsub = nroom.onPeers(reconcile);
-    await nroom.presence({ p: { nick: profile.nick, avatar: profile.avatar } });
+    await nroom.presence({ p: presenceOf(profile) });
     const hostFound = await waitFor(
       () => playersOf(nroom.peers()).find((p) => p.presence.host === 1 && p.presence.st),
       discoverMs,

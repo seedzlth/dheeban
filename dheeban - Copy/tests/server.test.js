@@ -60,3 +60,84 @@ test('stats page is off when no key is set', async () => {
   assert.equal((await fetch(`http://localhost:${s.port}/stats?key=`)).status, 404);
   await s.close();
 });
+
+const peersOf = (c) => {
+  const seen = new Map();
+  c.on('pres', ({ name, peer, presence }) => seen.set(`${name}|${peer}`, presence));
+  return (name, peer) => seen.get(`${name}|${peer}`);
+};
+const settle = () => new Promise((r) => setTimeout(r, 120));
+
+test('only the room owner can publish host and game state', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const host = await connect(s.port);
+  const guest = await connect(s.port);
+  const watcher = await connect(s.port);
+  const seen = peersOf(watcher);
+  await ack(host, 'join', 'dh-abcd');
+  await ack(guest, 'join', 'dh-abcd');
+  await ack(watcher, 'join', 'dh-abcd');
+  host.emit('presence', { name: 'dh-abcd', patch: { p: { nick: 'h' }, host: 1, st: { phase: 'lobby' } } });
+  guest.emit('presence', { name: 'dh-abcd', patch: { p: { nick: 'g' }, host: 1, st: { phase: 'over', fake: true } } });
+  await settle();
+  assert.deepEqual(seen('dh-abcd', host.id), { p: { nick: 'h' }, host: 1, st: { phase: 'lobby' } });
+  assert.deepEqual(seen('dh-abcd', guest.id), { p: { nick: 'g' } }, 'guest claim stripped, nickname kept');
+
+  // when the owner leaves, the lowest-id seated player may take over, and only that one
+  host.close();
+  await settle();
+  const seated = [guest, watcher];
+  watcher.emit('presence', { name: 'dh-abcd', patch: { p: { nick: 'w' } } });
+  await settle();
+  const [low, high] = seated.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const lowSeen = peersOf(high === watcher ? watcher : guest);
+  const highSeen = peersOf(low === watcher ? watcher : guest);
+  high.emit('presence', { name: 'dh-abcd', patch: { host: 1, st: { phase: 'round' } } });
+  low.emit('presence', { name: 'dh-abcd', patch: { host: 1, st: { phase: 'round' } } });
+  await settle();
+  assert.equal(highSeen('dh-abcd', high.id), undefined, 'higher id cannot take over');
+  assert.equal(lowSeen('dh-abcd', low.id).host, 1, 'lowest id takes over');
+  guest.close(); watcher.close();
+  await s.close();
+});
+
+test('lobby relays only adverts of rooms the sender hosts, at most once a second', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const host = await connect(s.port);
+  const liar = await connect(s.port);
+  const visitor = await connect(s.port);
+  const got = [];
+  visitor.on('pres', (m) => got.push(m));
+  for (const c of [host, liar, visitor]) await ack(c, 'join', '');
+  await ack(host, 'join', 'dh-wxyz');
+  liar.emit('presence', { name: '', patch: { adv: { c: 'WXYZ', h: 'fake' } } });
+  liar.emit('presence', { name: '', patch: { spam: 'x'.repeat(3000) } });
+  liar.emit('presence', { name: '', patch: { adv: { c: 'ZZZZ', h: 'nope' } } });
+  for (let i = 1; i <= 5; i++) host.emit('presence', { name: '', patch: { adv: { c: 'WXYZ', h: 'h', n: i } } });
+  await settle();
+  assert.equal(got.filter((m) => m.peer === liar.id).length, 0, 'nothing from the liar');
+  assert.deepEqual(got.map((m) => m.presence.adv.n), [1], 'first advert at once');
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.deepEqual(got.map((m) => m.presence.adv.n), [1, 5], 'then only the newest');
+
+  // leaving the room withdraws the advert
+  host.emit('leave', 'dh-wxyz');
+  await settle();
+  assert.deepEqual(got.at(-1).presence, {});
+  host.close(); liar.close(); visitor.close();
+  await s.close();
+});
+
+test('the per-IP limit ignores addresses the browser makes up', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const open = [];
+  let refused = 0;
+  for (let i = 0; i < 32; i++) {
+    const c = io(`http://localhost:${s.port}`, { transports: ['websocket'], forceNew: true, reconnection: false, extraHeaders: { 'x-forwarded-for': `9.9.9.${i}, 5.5.5.5` } });
+    await new Promise((r) => { c.on('connect', r); c.on('connect_error', () => { refused++; r(); }); });
+    open.push(c);
+  }
+  assert.equal(refused, 2);
+  open.forEach((c) => c.close());
+  await s.close();
+});

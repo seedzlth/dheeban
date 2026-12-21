@@ -106,8 +106,11 @@ const T = {
   you: 'أنت',
   spectatorTag: 'متفرج',
   outTag: 'خرج',
+  awayTag: 'غايب',
   yourTurn: 'دورك! اذكر إجابتك',
   turnOf: (n) => `دور ${n}`,
+  waitPh: (n) => (n ? `دور ${n}… جهّز إجابتك` : 'انتظر دورك… جهّز إجابتك'),
+  notYourTurn: 'مو دورك، اضغط إرسال أول ما يجيك الذيب',
   spectator: 'أنت متفرج. ستنضم في الجولة القادمة.',
   answerPh: 'إجابتك بالعربي أو English',
   answerLabel: 'إجابتك',
@@ -193,9 +196,24 @@ let wasMyTurn = false;
 let warnTimer = null;
 let toastTimer = null;
 let pendingCode = '';
+// A private id for this tab that survives reloads (sessionStorage), so a player who drops out
+// mid-game gets their seat back when the page rejoins the room.
+function tabId() {
+  try {
+    let id = sessionStorage.getItem('dh-pid');
+    if (!id) {
+      const b = new Uint8Array(12);
+      crypto.getRandomValues(b);
+      id = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+      sessionStorage.setItem('dh-pid', id);
+    }
+    return id;
+  } catch { return ''; }
+}
 let profile = {
   nick: store.get('dh-nick') || '',
   avatar: store.get('dh-avatar') || AVATARS[0][0],
+  pid: tabId(),
 };
 const home = {}; // refs to home screen elements
 let onlineCount = null; // people connected to the server right now (website only)
@@ -244,9 +262,23 @@ function playerCard(p, v, { holder = false, showLives = false, showScore = false
   if (showLives && p.spectator) meta.append(h('span', { class: 'tag' }, T.spectatorTag));
   else if (showLives && !p.alive) meta.append(h('span', { class: 'tag' }, T.outTag));
   else if (showLives) meta.append(lifeDots(p.lives));
+  if (showLives && p.away && p.alive) meta.append(h('span', { class: 'tag' }, T.awayTag));
   if (showScore) meta.append(h('span', { class: 'score' }, `${nf(p.score)} ${T.points}`));
   li.append(meta);
   if (showLives && !p.spectator && s.settings) li.append(meterBar(p, s.settings.meterTarget));
+  return li;
+}
+
+// Compact row of players shown above the question on phones, where the full cards sit
+// below the fold: who holds the wolf and how many hearts everyone has left.
+function stripChip(p, v, holder) {
+  const out = !p.alive && !p.spectator;
+  const li = h('li', { class: ['chip-p', holder ? 'holder' : '', p.id === v.me ? 'me' : '', out || p.spectator ? 'out' : ''].join(' ').trim() },
+    h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+    h('span', { class: 'nick' }, p.nick),
+    p.spectator ? h('span', { class: 'tag' }, T.spectatorTag) : out ? h('span', { class: 'tag' }, T.outTag)
+      : p.away ? h('span', { class: 'tag' }, T.awayTag) : lifeDots(p.lives));
+  if (holder) li.prepend(wolf('wolf-badge'));
   return li;
 }
 
@@ -570,13 +602,15 @@ function gameScreen(v) {
   r.form.addEventListener('submit', (e) => {
     e.preventDefault();
     const t = r.input.value.trim();
-    if (!t || r.input.disabled) return;
+    if (!t) return;
+    if (r.form.classList.contains('waiting')) { toast(T.notYourTurn, 'info'); return; }
     unlock();
     net.sendAnswer(t);
   });
   r.toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
   r.rarity = rarityMeter();
   r.players = h('ul', { class: 'players' });
+  r.strip = h('ul', { class: 'pstrip', 'aria-label': T.lobbyPlayers });
   r.used = h('div', { class: 'used' });
   r.overlay = h('div', { class: 'overlay', hidden: true });
   G = r;
@@ -584,7 +618,7 @@ function gameScreen(v) {
     topbar(true),
     h('div', { class: 'game-grid' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'stage' }, r.moon, r.form, r.toast, r.rarity),
+        h('div', { class: 'stage' }, r.strip, r.moon, r.form, r.toast, r.rarity),
         h('section', null, h('h3', { class: 'section-title' }, T.usedTitle), r.used)),
       h('section', { class: 'game-side' }, h('h3', { class: 'section-title' }, T.lobbyPlayers), r.players)),
     r.overlay);
@@ -624,8 +658,7 @@ function swellTick() {
     if (frozen) G.count.textContent = '';
   }
   const mine = st.turn === view.me;
-  G.input.disabled = frozen || !mine;
-  G.send.disabled = G.input.disabled;
+  setWaiting(frozen || !mine, st);
   const left = Math.max(0, fuseAt - now) / 1000;
   const max = (st.settings && st.settings.turnMax) || 30;
   G.fuse.style.width = `${Math.min(100, (Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000 / max) * 100)}%`;
@@ -642,6 +675,19 @@ function swellTick() {
     }
   }
   if (mine && BEAT_MS[level] && now - lastBeat >= BEAT_MS[level]) { lastBeat = now; sounds.beat(level); }
+}
+
+// The answer field is never disabled: disabling it closes the phone keyboard every time the
+// wolf moves, and on iOS it does not reopen by itself. Off-turn it is dimmed instead, says whose
+// turn it is, and lets the player type ahead; sending waits for their turn.
+function setWaiting(waiting, st) {
+  if (!G) return;
+  const holder = st && st.players.find((p) => p.id === st.turn);
+  G.form.classList.toggle('waiting', waiting);
+  G.send.disabled = waiting;
+  G.input.setAttribute('aria-disabled', String(waiting));
+  const ph = waiting ? T.waitPh(holder && holder.id !== (view && view.me) ? holder.nick : '') : T.answerPh;
+  if (G.input.placeholder !== ph) G.input.placeholder = ph;
 }
 
 function nickOf(s, id) { const p = s.players.find((x) => x.id === id); return p ? p.nick : ''; }
@@ -684,9 +730,8 @@ function patchGame(v) {
   G.prompt.textContent = s.round.prompt;
   G.turn.textContent = !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
   if (s.turn !== lastHolder) { lastHolder = s.turn; lastLevel = -1; }
-  G.input.disabled = !myTurn || Date.now() < freezeTo;
-  if (!myTurn) G.input.value = '';
-  G.send.disabled = G.input.disabled;
+  setWaiting(!myTurn || Date.now() < freezeTo, s);
+  G.strip.replaceChildren(...s.players.map((p) => stripChip(p, v, p.id === s.turn && s.phase === 'round')));
   G.players.replaceChildren(...s.players.map((p) => playerCard(p, v, { holder: p.id === s.turn && s.phase === 'round', showLives: true, showScore: true })));
   G.used.replaceChildren(...(s.used.length ? s.used.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.usedEmpty)]));
 
@@ -1023,3 +1068,25 @@ showHome();
   handleHash();
 })();
 window.addEventListener('hashchange', handleHash);
+
+// A hidden page runs its timers late or not at all (phones pause it). The host's page runs the
+// game, so a host who switches apps mid-game steps out and lets another player take over; the
+// room stays in the address, and coming back rejoins it with the same seat.
+let steppedOut = '';
+document.addEventListener('visibilitychange', () => {
+  if (!net) return;
+  if (document.hidden) {
+    const s = view && view.state;
+    const others = s && s.players.some((p) => p.id !== view.me && p.alive && !p.away);
+    if (view && view.isHost && view.code && s && s.phase === 'round' && others) {
+      steppedOut = view.code;
+      setWarn(false);
+      net.leave();
+    }
+  } else if (steppedOut) {
+    const code = steppedOut;
+    steppedOut = '';
+    setHash(code);
+    if (conn === 'ok' && profile.nick) begin('join', code);
+  }
+});

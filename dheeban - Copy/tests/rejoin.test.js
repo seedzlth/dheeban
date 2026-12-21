@@ -1,0 +1,125 @@
+// Full path through the real relay server: two players start a game, one drops out and
+// comes back on a new connection with the same tab id.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { io } from 'socket.io-client';
+import { startServer } from '../server/index.js';
+import { connectRoom } from '../src/socket-room.js';
+import { createNet } from '../src/net.js';
+import { AWAY_GRACE_MS } from '../src/engine.js';
+
+const wait = (fn, ms = 4000) => new Promise((resolve, reject) => {
+  const t0 = Date.now();
+  const id = setInterval(() => {
+    let v;
+    try { v = fn(); } catch { v = null; }
+    if (v) { clearInterval(id); resolve(v); } else if (Date.now() - t0 > ms) { clearInterval(id); reject(new Error('timed out')); }
+  }, 20);
+});
+
+async function client(port, clock) {
+  const room = await connectRoom(io, { url: `http://localhost:${port}`, transports: ['websocket'], forceNew: true, reconnection: false, onReconnect: () => {} });
+  const net = createNet(room, { tickMs: 50, discoverMs: 1500, now: clock });
+  return { room, net };
+}
+
+test('a player who drops out mid-game gets the same seat back', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  let offset = 0;
+  const clock = () => Date.now() + offset;
+  const host = await client(s.port, clock);
+  const created = await host.net.createRoom({}, { nick: 'هوست', avatar: '🐺', pid: 'host-tab-0001' });
+  assert.ok(created.ok);
+  const guestProfile = { nick: 'ضيف', avatar: '🦊', pid: 'guest-tab-0001' };
+  let guest = await client(s.port, clock);
+  assert.ok((await guest.net.joinRoom(created.code, guestProfile)).ok);
+  assert.ok(host.net.startGame());
+  const before = await wait(() => {
+    const st = guest.net.getView().state;
+    return st && st.phase === 'round' && st.players.length === 2 && st;
+  });
+  const oldId = guest.net.getView().me;
+  const lives = before.players.find((p) => p.id === oldId).lives;
+
+  // the guest's connection drops: still seated, marked away, game goes on
+  guest.room.close();
+  const awaySt = await wait(() => {
+    const st = host.net.getView().state;
+    const p = st && st.players.find((x) => x.id === oldId);
+    return p && p.away && st;
+  });
+  assert.equal(awaySt.phase, 'round');
+  assert.notEqual(awaySt.turn, oldId, 'the wolf skips a player who is away');
+
+  // back on a new connection with the same tab id: same seat, same hearts
+  guest = await client(s.port, clock);
+  assert.ok((await guest.net.joinRoom(created.code, guestProfile)).ok);
+  const back = await wait(() => {
+    const st = host.net.getView().state;
+    const me = guest.net.getView().me;
+    const p = st && st.players.find((x) => x.id === me);
+    return p && !p.away && st;
+  });
+  assert.equal(back.players.length, 2, 'no duplicate seat');
+  const seat = back.players.find((p) => p.id === guest.net.getView().me);
+  assert.equal(seat.lives, lives);
+  assert.equal(seat.spectator, false);
+
+  // someone else with a made-up tab id cannot take an empty seat
+  guest.room.close();
+  await wait(() => host.net.getView().state.players.some((p) => p.away));
+  const intruder = await client(s.port, clock);
+  assert.ok((await intruder.net.joinRoom(created.code, { nick: 'دخيل', avatar: '🐍', pid: 'other-tab-0009' })).ok);
+  const st2 = await wait(() => { const st = host.net.getView().state; return st.players.length === 3 && st; });
+  assert.equal(st2.players.find((p) => p.nick === 'دخيل').spectator, true);
+
+  // after the grace period an absent player is removed and, with one left, the game ends
+  intruder.room.close();
+  offset += AWAY_GRACE_MS + 1000;
+  const over = await wait(() => { const st = host.net.getView().state; return st.phase === 'over' && st; }, 6000);
+  assert.equal(over.result.winnerId, host.net.getView().me);
+
+  await host.net.leave();
+  host.room.close();
+  await s.close();
+});
+
+test('if the host drops out mid-game, another player takes over and the host gets the seat back', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const clock = () => Date.now();
+  const hostProfile = { nick: 'هوست', avatar: '🐺', pid: 'host-tab-0002' };
+  let host = await client(s.port, clock);
+  const created = await host.net.createRoom({}, hostProfile);
+  const a = await client(s.port, clock);
+  const b = await client(s.port, clock);
+  assert.ok((await a.net.joinRoom(created.code, { nick: 'أ', avatar: '🦊', pid: 'a-tab-00000002' })).ok);
+  assert.ok((await b.net.joinRoom(created.code, { nick: 'ب', avatar: '🐍', pid: 'b-tab-00000002' })).ok);
+  assert.ok(host.net.startGame());
+  await wait(() => a.net.getView().state.phase === 'round' && b.net.getView().state.phase === 'round');
+  const oldHostId = host.net.getView().me;
+
+  await host.net.leave();
+  host.room.close();
+  // exactly one of the others becomes host, and both see the host as away, not gone
+  const newHost = await wait(() => [a, b].filter((c) => c.net.getView().isHost).length === 1 && [a, b].find((c) => c.net.getView().isHost));
+  const other = newHost === a ? b : a;
+  await wait(() => {
+    const st = other.net.getView().state;
+    const p = st && st.players.find((x) => x.id === oldHostId);
+    return st.phase === 'round' && p && p.away;
+  });
+
+  host = await client(s.port, clock);
+  assert.ok((await host.net.joinRoom(created.code, hostProfile)).ok);
+  const st = await wait(() => {
+    const v = other.net.getView().state;
+    const me = host.net.getView().me;
+    return v.players.length === 3 && v.players.some((p) => p.id === me && !p.away && !p.spectator) && v;
+  });
+  assert.equal(st.phase, 'round');
+  assert.equal(host.net.getView().isHost, false, 'comes back as a player; the new host keeps running the game');
+
+  await newHost.net.leave();
+  for (const c of [host, a, b]) c.room.close();
+  await s.close();
+});
