@@ -45,7 +45,7 @@ export function dailyPrompts(key, bank = CATEGORIES) {
 // Mutates `used` (a Set of entry ids) only when the answer is accepted.
 export function judge(prompt, used, text) {
   if (!String(text ?? '').trim()) return { ok: false, reason: 'empty' };
-  const entry = matchAnswer(text, prompt.entries);
+  const entry = matchAnswer(text, prompt.entries, used);
   if (!entry) return { ok: false, reason: 'unknown' };
   if (used.has(entry.id)) return { ok: false, reason: 'duplicate' };
   used.add(entry.id);

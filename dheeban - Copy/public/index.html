@@ -356,6 +356,25 @@ button, input { font: inherit; color: inherit; }
   .daily-card h2 { font-size: 1.5rem; }
 }
 
+/* ---------- rarity bar ---------- */
+.rarity { margin-top: 10px; display: grid; gap: 6px; }
+.rarity-head { display: flex; justify-content: space-between; align-items: baseline; }
+.rarity-label { font-weight: 700; color: var(--turq); }
+.rarity-track { position: relative; height: 14px; border-radius: 999px; background: var(--night); border: 1px solid var(--line); overflow: hidden; }
+.rarity-track i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--turq-deep), var(--turq)); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.rarity-track .tick { position: absolute; inset-block: 0; width: 2px; background: rgba(243, 239, 230, 0.18); }
+.rarity-track .t1 { inset-inline-start: 34%; }
+.rarity-track .t2 { inset-inline-start: 67%; }
+.rarity.tier2 .rarity-label { color: var(--gold); }
+.rarity.tier2 .rarity-track i { background: linear-gradient(90deg, var(--turq), var(--gold)); }
+.rarity.tier3 .rarity-label { color: var(--alert); }
+.rarity.tier3 .rarity-track i { background: linear-gradient(90deg, var(--turq), var(--gold), var(--alert)); box-shadow: 0 0 18px rgba(244, 185, 66, 0.7); animation: rarity-glow 0.9s ease-in-out 3; }
+@keyframes rarity-glow { 50% { filter: brightness(1.45); } }
+.toast.info { color: var(--gold); }
+.moon.swap { animation: swap-in 0.6s ease; }
+@keyframes swap-in { 0% { transform: scale(0.94); opacity: 0.4; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rarity-track i { transition: none; } .moon.swap, .rarity.tier3 .rarity-track i { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -386,7 +405,7 @@ button, input { font: inherit; color: inherit; }
 </svg>
 <div id="app" dir="rtl" lang="ar"></div>
 <script src="/socket.io/socket.io.js"></script>
-<script>(()=>{function Ye(e,{url:t,timeoutMs:s=8e3,onReconnect:r,...o}={}){return new Promise(l=>{let c=t?e(t,o):e(o),f=new Map,a=null,P=!1,M=!1,B=h=>{M||(M=!0,l(h))},G=setTimeout(()=>{B(null),c.close()},s),E=h=>(f.has(h)||f.set(h,{members:new Map,handlers:new Set}),f.get(h)),L=h=>[...E(h).members.entries()].map(([b,A])=>({peer:b,by:null,isMe:b===a,sameTab:b===a,kind:"viewer",guest:!1,presence:Object.freeze({...A.presence}),updatedAt:A.updatedAt})),R=(h,b)=>{let A=f.get(h);A&&queueMicrotask(()=>{let x=L(h),F=W=>x.filter(Y=>W.includes(Y.peer));for(let W of[...A.handlers])W({peers:x,joined:F(b.joined||[]),updated:F(b.updated||[]),left:(b.left||[]).map(Y=>({peer:Y,presence:{},isMe:!1}))})})};c.on("pres",({name:h,peer:b,presence:A})=>{let x=f.get(h);if(!x)return;let F=x.members.has(b);x.members.set(b,{presence:A||{},updatedAt:Date.now()}),R(h,F?{updated:[b]}:{joined:[b]})}),c.on("left",({name:h,peer:b})=>{let A=f.get(h);A&&A.members.delete(b)&&R(h,{left:[b]})});let O=h=>({name:h,async presence(b){let A=f.get(h),x=A&&A.members.get(a);if(!(!x||!b||typeof b!="object"||Array.isArray(b))){for(let[F,W]of Object.entries(b))W===null?delete x.presence[F]:x.presence[F]=JSON.parse(JSON.stringify(W));x.updatedAt=Date.now(),c.emit("presence",{name:h,patch:b}),R(h,{updated:[a]})}},peers:()=>L(h),onPeers(b){return E(h).handlers.add(b),queueMicrotask(()=>b({peers:L(h),joined:L(h),left:[],updated:[]})),()=>E(h).handlers.delete(b)},connected:()=>c.connected,onConnection(b){return queueMicrotask(()=>b(c.connected)),()=>{}},async leave(){let b=f.get(h);!b||!b.members.has(a)||(b.members.delete(a),c.emit("leave",h),R(h,{left:[a]}),f.delete(h))},async emit(){},on:()=>()=>{}}),V=h=>new Promise((b,A)=>{c.emit("join",h,x=>{if(!x||x.error){A(new Error(x?x.error:"no-reply"));return}a=x.me;let F=E(h);F.members=new Map(Object.entries(x.peers).map(([W,Y])=>[W,{presence:Y,updatedAt:Date.now()}])),b(O(h))})});c.on("connect",async()=>{if(P){r?r():typeof location<"u"&&location.reload();return}P=!0,clearTimeout(G);try{let h=await V("");B({...h,join:V,close:()=>c.close()})}catch{B(null),c.close()}}),c.on("connect_error",()=>{})})}var zt=typeof window.io=="function"?Ye(window.io):Promise.resolve(null);window.claude={use:e=>e==="room"?zt:Promise.resolve(null)};var Kt=/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,Qt=/\u0640/g,Xt=/[\u0622\u0623\u0625\u0671]/g;function ue(e){let t=String(e??"").normalize("NFKC").toLowerCase();return t=t.replace(Kt,"").replace(Qt,"").replace(Xt,"ا").replace(/\u0629/g,"ه").replace(/\u0649/g,"ي").replace(/[\u0660-\u0669]/g,s=>String(s.charCodeAt(0)-1632)).replace(/[\u06F0-\u06F9]/g,s=>String(s.charCodeAt(0)-1776)).replace(/[^\p{L}\p{N}\s]/gu," "),t.split(/\s+/).filter(Boolean).map(Zt).join(" ")}function Zt(e){return e==="الله"?e:e.startsWith("ال")&&e.length-2>=2?e.slice(2):e}var ze=new WeakMap;function en(e){let t=ze.get(e);return t||(t=e.names.map(ue),ze.set(e,t)),t}function ne(e,t){let s=ue(e);if(!s)return null;for(let r of t)if(en(r).includes(s))return r;return null}var Ke=`
+<script>(()=>{function ea(e,{url:a,timeoutMs:n=8e3,onReconnect:o,...r}={}){return new Promise(l=>{let c=a?e(a,r):e(r),u=new Map,i=null,k=!1,M=!1,T=f=>{M||(M=!0,l(f))},H=setTimeout(()=>{T(null),c.close()},n),C=f=>(u.has(f)||u.set(f,{members:new Map,handlers:new Set}),u.get(f)),v=f=>[...C(f).members.entries()].map(([g,B])=>({peer:g,by:null,isMe:g===i,sameTab:g===i,kind:"viewer",guest:!1,presence:Object.freeze({...B.presence}),updatedAt:B.updatedAt})),E=(f,g)=>{let B=u.get(f);B&&queueMicrotask(()=>{let P=v(f),I=W=>P.filter(U=>W.includes(U.peer));for(let W of[...B.handlers])W({peers:P,joined:I(g.joined||[]),updated:I(g.updated||[]),left:(g.left||[]).map(U=>({peer:U,presence:{},isMe:!1}))})})};c.on("pres",({name:f,peer:g,presence:B})=>{let P=u.get(f);if(!P)return;let I=P.members.has(g);P.members.set(g,{presence:B||{},updatedAt:Date.now()}),E(f,I?{updated:[g]}:{joined:[g]})}),c.on("left",({name:f,peer:g})=>{let B=u.get(f);B&&B.members.delete(g)&&E(f,{left:[g]})});let j=f=>({name:f,async presence(g){let B=u.get(f),P=B&&B.members.get(i);if(!(!P||!g||typeof g!="object"||Array.isArray(g))){for(let[I,W]of Object.entries(g))W===null?delete P.presence[I]:P.presence[I]=JSON.parse(JSON.stringify(W));P.updatedAt=Date.now(),c.emit("presence",{name:f,patch:g}),E(f,{updated:[i]})}},peers:()=>v(f),onPeers(g){return C(f).handlers.add(g),queueMicrotask(()=>g({peers:v(f),joined:v(f),left:[],updated:[]})),()=>C(f).handlers.delete(g)},connected:()=>c.connected,onConnection(g){return queueMicrotask(()=>g(c.connected)),()=>{}},async leave(){let g=u.get(f);!g||!g.members.has(i)||(g.members.delete(i),c.emit("leave",f),E(f,{left:[i]}),u.delete(f))},async emit(){},on:()=>()=>{}}),z=f=>new Promise((g,B)=>{c.emit("join",f,P=>{if(!P||P.error){B(new Error(P?P.error:"no-reply"));return}i=P.me;let I=C(f);I.members=new Map(Object.entries(P.peers).map(([W,U])=>[W,{presence:U,updatedAt:Date.now()}])),g(j(f))})});c.on("connect",async()=>{if(k){o?o():typeof location<"u"&&location.reload();return}k=!0,clearTimeout(H);try{let f=await z("");T({...f,join:z,close:()=>c.close()})}catch{T(null),c.close()}}),c.on("connect_error",()=>{})})}var Bt=typeof window.io=="function"?ea(window.io):Promise.resolve(null);window.claude={use:e=>e==="room"?Bt:Promise.resolve(null)};var Lt=/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,Dt=/\u0640/g,Et=/[\u0622\u0623\u0625\u0671]/g,ta=/[a-z]/;function X(e){let a=String(e??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").toLowerCase();return a=a.replace(Lt,"").replace(Dt,"").replace(Et,"ا").replace(/\u0629/g,"ه").replace(/[\u0649\u06CC]/g,"ي").replace(/\u0624/g,"و").replace(/\u0626/g,"ي").replace(/\u06A9/g,"ك").replace(/\u06AF/g,"ج").replace(/\u067E/g,"ب").replace(/\u0686/g,"ج").replace(/\u06A4/g,"ف").replace(/[\u0660-\u0669]/g,n=>String(n.charCodeAt(0)-1632)).replace(/[\u06F0-\u06F9]/g,n=>String(n.charCodeAt(0)-1776)).replace(/&/g," and ").replace(/[^\p{L}\p{N}\s]/gu," "),a.split(/\s+/).filter(Boolean).map(Nt).filter(Boolean).join(" ")}function Nt(e){return e==="the"?"":e==="الله"?e:e.startsWith("ال")&&e.length-2>=2?e.slice(2):e}var Rt={ب:"b",ت:"t",ط:"t",ث:"s",ج:"g",غ:"g",ح:"h",ه:"h",خ:"k",د:"d",ض:"d",ذ:"z",ظ:"z",ز:"z",ر:"r",س:"s",ص:"s",ش:"s",ف:"f",ق:"k",ك:"k",ل:"l",م:"m",ن:"n"};function na(e){return e.split(" ").map(a=>{let n="";for(let o of a)n+=Rt[o]||"";return n.replace(/h$/,"")}).join("").replace(/(.)\1+/g,"$1")}function oa(e){return e.split(" ").map(a=>{let n=a.replace(/^(al|el)(?=[a-z]{3,})/,"");return n=n.replace(/sh|ch|th|ts|tz|x|c(?=[eiy])/g,"s").replace(/kh|ck|q|c/g,"k").replace(/ph|v/g,"f").replace(/dh/g,"z").replace(/gh|j/g,"g").replace(/p/g,"b").replace(/[aeiouwy]/g,"").replace(/[^a-z]/g,""),n.replace(/h$/,"")}).join("").replace(/(.)\1+/g,"$1")}function ra(e,a){if(e===a)return 0;let n=Array.from(e),o=Array.from(a);if(!n.length)return o.length;if(!o.length)return n.length;let r=Array.from({length:o.length+1},(l,c)=>c);for(let l=1;l<=n.length;l++){let c=[l];for(let u=1;u<=o.length;u++)c[u]=Math.min(r[u]+1,c[u-1]+1,r[u-1]+(n[l-1]===o[u-1]?0:1));r=c}return r[o.length]}function sa(e,a){let n=Math.max(Array.from(e).length,Array.from(a).length);return n?1-ra(e,a)/n:0}var Ht=.5;function Gt(e,a){let n=sa(e,a);return Math.min(Array.from(e).length,Array.from(a).length)<=4?ra(e,a)<=1?n:0:n>Ht?n:0}var aa=new WeakMap;function Ee(e){let a=aa.get(e);if(!a){let n=e.names.map(X).filter(Boolean);a={keys:n,compact:n.map(o=>o.replace(/ /g,"")),skel:n.map(o=>ta.test(o)?oa(o):na(o))},aa.set(e,a)}return a}function ne(e,a,n){let o=X(e);if(!o)return null;let r=o.replace(/ /g,""),l=k=>!!n&&(n.has?n.has(k.id):n.includes(k.id));for(let k of a){let M=Ee(k);if(M.keys.includes(o)||M.compact.includes(r))return k}let c=null,u=(k,M)=>{if(!M)return;let T=l(k);(!c||c.u&&!T||c.u===T&&M>c.score)&&(c={e:k,score:M,u:T})};for(let k of a){let M=Ee(k),T=0;for(let H of M.compact)T=Math.max(T,Gt(r,H));u(k,T)}if(c)return c.e;let i=ta.test(o)?oa(o):na(o);if(Array.from(i).length<3)return null;for(let k of a){let M=Ee(k),T=0;for(let H of M.skel){if(Array.from(H).length<3)continue;let C=sa(i,H);C>=.75&&(T=Math.max(T,C))}u(k,T)}return c?c.e:null}var ia=`
 السعودية|المملكة العربية السعودية:1:خليجي
 الإمارات|الامارات العربية المتحدة:1:خليجي
 الكويت:1:خليجي
@@ -478,7 +497,7 @@ button, input { font: inherit; color: inherit; }
 تنزانيا:3:عام
 أوغندا:3:عام
 مدغشقر:3:عام
-`,Qe=`
+`,la=`
 الرياض:1:خليجي
 أبوظبي|ابو ظبي:1:خليجي
 الكويت:1:خليجي
@@ -549,7 +568,7 @@ button, input { font: inherit; color: inherit; }
 دكار:3:عام
 هافانا:3:عام
 بوغوتا|بوجوتا:3:عام
-`,Xe=`
+`,ca=`
 نهر النيل|النيل:1:مصري
 نهر الفرات|الفرات:1:شامي
 نهر دجلة|دجلة:1:شامي
@@ -611,7 +630,7 @@ button, input { font: inherit; color: inherit; }
 مضيق باب المندب|باب المندب:2:خليجي
 مضيق جبل طارق:2:مغاربي
 مضيق البوسفور|البوسفور:2:عام
-`,Ze=`
+`,ua=`
 نيويورك:1:عام
 لوس أنجلوس|لوس انجلوس:1:عام
 لاس فيغاس|لاس فيجاس:1:عام
@@ -667,7 +686,7 @@ button, input { font: inherit; color: inherit; }
 ملبورن|ميلبورن:3:عام
 كيب تاون|كيب تاون:3:عام
 جوهانسبرغ|جوهانسبرج:3:عام
-`,et=`
+`,da=`
 ميسي|ليونيل ميسي|Messi:1:عام
 كريستيانو رونالدو|رونالدو|كريستيانو|Ronaldo:1:عام
 نيمار|نيمار جونيور|Neymar:1:عام
@@ -711,7 +730,7 @@ button, input { font: inherit; color: inherit; }
 أشرف حكيمي|حكيمي:2:مغاربي
 حكيم زياش|زياش:2:مغاربي
 ياسين بونو|بونو:2:مغاربي
-`,tt=`
+`,pa=`
 ريال مدريد|Real Madrid:1:عام
 برشلونة|Barcelona:1:عام
 مانشستر يونايتد|Man United:1:عام
@@ -755,7 +774,7 @@ button, input { font: inherit; color: inherit; }
 إسبانيا|منتخب إسبانيا:2:عام
 المغرب|منتخب المغرب:2:مغاربي
 الأخضر|منتخب السعودية:2:خليجي
-`,nt=`
+`,ma=`
 تويوتا|Toyota:1:عام
 نيسان|Nissan:1:عام
 هوندا|Honda:1:عام
@@ -801,7 +820,7 @@ button, input { font: inherit; color: inherit; }
 فولفو:3:عام
 شيري:3:عام
 جيلي:3:عام
-`,st=`
+`,ha=`
 جوجل|قوقل|Google:1:عام
 يوتيوب|YouTube:1:عام
 فيسبوك|Facebook:1:عام
@@ -850,7 +869,7 @@ button, input { font: inherit; color: inherit; }
 تطبيق توكلنا|توكلنا:3:خليجي
 ويكيبيديا:2:عام
 شات جي بي تي|تشات جي بي تي:2:عام
-`,ot=`
+`,fa=`
 الشمس:1:عام
 عطارد:2:عام
 الزهرة:2:عام
@@ -891,7 +910,7 @@ button, input { font: inherit; color: inherit; }
 البوتاسيوم|بوتاسيوم:3:عام
 المغنيسيوم|مغنيسيوم:3:عام
 الليثيوم|ليثيوم:3:عام
-`,rt=`
+`,ba=`
 تيتانيك|Titanic:1:عام
 أفاتار|افاتار|Avatar:1:عام
 المنتقمون|افنجرز|أفنجرز:1:عام
@@ -936,7 +955,7 @@ button, input { font: inherit; color: inherit; }
 باربي|Barbie:1:عام
 انترستيلر|بين النجوم:2:عام
 ديدبول|ديد بول|Deadpool:2:عام
-`,at=`
+`,ga=`
 بريكنغ باد|بريكينج باد|Breaking Bad:1:عام
 لعبة العروش|قيم اوف ثرونز|جيم اوف ثرونز:1:عام
 أشياء غريبة|سترينجر ثينجز|ستيرنجر ثينجز|Stranger Things:1:عام
@@ -970,7 +989,7 @@ button, input { font: inherit; color: inherit; }
 ذا لاست اوف اس|اخر منا|آخر من بقي:2:عام
 إيميلي في باريس|اميلي في باريس:3:عام
 بلاك ميرور|المرآة السوداء:3:عام
-`,it=`
+`,ya=`
 حريم السلطان|القرن العظيم:1:عام
 وادي الذئاب:1:عام
 نور|مهند ونور:1:عام
@@ -1000,7 +1019,7 @@ button, input { font: inherit; color: inherit; }
 جوهرة القصر:2:عام
 سوناتا الشتاء:3:عام
 لعبة الحبار الكورية:3:عام
-`,lt=`
+`,ka=`
 سبونج بوب|سبونج بوب مربعات السراويل|SpongeBob:1:عام
 توم وجيري|توم و جيري:1:عام
 ميكي ماوس|ميكي:1:عام
@@ -1042,7 +1061,7 @@ button, input { font: inherit; color: inherit; }
 ماروكو|ماروكو تشان:3:عام
 أبطال الديجيتال|ديجيمون:2:عام
 جزيرة الكنز|الكنز:3:عام
-`,ct=`
+`,Sa=`
 توم كروز|Tom Cruise:1:عام
 براد بيت|Brad Pitt:1:عام
 جوني ديب|Johnny Depp:1:عام
@@ -1081,8 +1100,1671 @@ button, input { font: inherit; color: inherit; }
 شاكيرا:3:عام
 نيكول كيدمان:3:عام
 سلمى حايك:2:عام
-`;function g(e,t,s){let r=s.split(`
-`).map(o=>o.trim()).filter(Boolean).map((o,l)=>{let[c,f,a]=o.split(":"),P=new Set,M=c.split("|").filter(B=>{let G=ue(B);return!G||P.has(G)?!1:(P.add(G),!0)});return{id:`${e}-${l}`,names:M,tier:Number(f),region:a}});return{id:e,text:t,entries:r}}var nn=`
+`;var wa=`
+بيتزا|Pizza:1:عام
+برجر|برقر|همبرغر|Burger|Hamburger:1:عام
+سوشي|Sushi:1:عام
+باستا|مكرونة|معكرونة|Pasta|Macaroni:1:عام
+سباغيتي|سباجيتي|Spaghetti:1:عام
+لازانيا|Lasagna|Lasagne:1:عام
+بطاطس مقلية|فرايز|بطاطا مقلية|French fries|Fries|Chips:1:عام
+دجاج مقلي|بروستد|Fried chicken|Broasted:1:عام
+ستيك|Steak:1:عام
+هوت دوق|هوت دوغ|Hot dog:1:عام
+ساندويتش|سندويش|Sandwich:1:عام
+تاكو|Tacos|Taco:2:عام
+بوريتو|Burrito:2:عام
+رامن|Ramen:2:عام
+نودلز|Noodles:1:عام
+برياني|Biryani:1:عام
+دجاج بالكاري|كاري|Curry|Chicken curry:1:عام
+بان كيك|فطائر|Pancakes|Pancake:1:عام
+وافل|Waffle|Waffles:2:عام
+كرواسون|Croissant:2:عام
+أومليت|اومليت|عجة|Omelette|Omelet:1:عام
+بيض مقلي|بيض|Eggs|Fried eggs:1:عام
+سلطة سيزر|سلطة|Caesar salad|Salad:1:عام
+شوربة|حساء|Soup:1:عام
+دجاج مشوي|Grilled chicken|Roast chicken:1:عام
+ناجتس|Nuggets|Chicken nuggets:1:عام
+كباب|Kebab|Kabab:1:عام
+ريزوتو|Risotto:3:عام
+بايلا|Paella:3:عام
+فو|Pho:3:عام
+دمبلنغ|Dumplings|Dim sum:2:عام
+سبرينغ رول|سبرنق رول|Spring rolls:2:عام
+فاهيتا|Fajita|Fajitas:2:عام
+ناتشوز|Nachos:2:عام
+كيساديا|Quesadilla:3:عام
+فيش اند شيبس|Fish and chips:2:عام
+رز مقلي|Fried rice:2:عام
+بيف ستروغانوف|Beef stroganoff:3:عام
+كيمتشي|Kimchi:3:عام
+تيرياكي|Teriyaki:2:عام
+فوندو|Fondue:3:عام
+هاش براون|Hash brown:3:عام
+بوكي|Poke:3:عام
+ماك اند تشيز|Mac and cheese:2:عام
+`,Ma=`
+كيك|كعكة|Cake:1:عام
+شوكولاتة|شوكولاته|Chocolate:1:عام
+آيس كريم|ايسكريم|بوظة|Ice cream:1:عام
+دونات|Donut|Doughnut:1:عام
+كوكيز|بسكويت|Cookies|Biscuit:1:عام
+تشيز كيك|Cheesecake:1:عام
+براونيز|Brownies|Brownie:1:عام
+كب كيك|Cupcake:1:عام
+تيراميسو|Tiramisu:2:عام
+كريم بروليه|Creme brulee:3:عام
+ماكرون|Macaron|Macarons:2:عام
+بودينغ|بودنج|Pudding:2:عام
+جيلي|جلي|Jelly|Jello:1:عام
+مارشميلو|Marshmallow:2:عام
+غزل البنات|Cotton candy|Candy floss:2:عام
+كريب|Crepe|Crepes:1:عام
+بان كيك|Pancake:2:عام
+موس|Mousse:3:عام
+تشوروز|Churros:2:عام
+فطيرة التفاح|Apple pie:2:عام
+سينابون|Cinnabon|Cinnamon roll:2:عام
+لوتس|Lotus:2:عام
+نوتيلا|Nutella:1:عام
+كراميل|Caramel:2:عام
+بان كوتا|Panna cotta:3:عام
+ميلفاي|Mille-feuille:3:عام
+موتشي|Mochi:3:عام
+إكلير|اكلير|Eclair:3:عام
+`,Aa=`
+ماء|مويه|Water:1:عام
+حليب|Milk:1:عام
+قهوة|Coffee:1:عام
+كابتشينو|Cappuccino:1:عام
+لاتيه|Latte:1:عام
+إسبريسو|اسبريسو|Espresso:2:عام
+موكا|Mocha:2:عام
+أمريكانو|Americano:2:عام
+ماتشا|Matcha:2:عام
+هوت شوكليت|شوكولاتة ساخنة|Hot chocolate:1:عام
+كولا|كوكاكولا|بيبسي|Cola|Coca Cola|Pepsi|Coke:1:عام
+سفن اب|Seven Up|7up|Sprite|سبرايت:1:عام
+مشروب طاقة|ريد بول|Red Bull|Energy drink:1:عام
+ميلك شيك|Milkshake:1:عام
+سموذي|Smoothie:2:عام
+ليموناضة|ليمون|Lemonade:1:عام
+عصير تفاح|Apple juice:1:عام
+عصير أناناس|Pineapple juice:2:عام
+عصير رمان|Pomegranate juice:2:عام
+عصير بطيخ|Watermelon juice:2:عام
+موهيتو|Mojito:2:عام
+آيس تي|Iced tea|Ice tea:2:عام
+بابل تي|Bubble tea|Boba:2:عام
+ماء جوز الهند|Coconut water:3:عام
+كومبوتشا|Kombucha:3:عام
+فرابتشينو|Frappuccino:2:عام
+`,Ca=`
+تفاح|تفاحة|Apple:1:عام
+موز|Banana:1:عام
+برتقال|Orange:1:عام
+عنب|Grapes|Grape:1:عام
+فراولة|Strawberry:1:عام
+بطيخ|حبحب|Watermelon:1:عام
+مانجو|منجا|Mango:1:عام
+أناناس|اناناس|Pineapple:1:عام
+خوخ|Peach:1:عام
+مشمش|Apricot:1:عام
+كرز|Cherry:1:عام
+رمان|Pomegranate:1:عام
+تمر|بلح|Dates|Date:1:عام
+تين|Fig:1:عام
+ليمون|Lemon|Lime:1:عام
+كيوي|Kiwi:1:عام
+جوافة|Guava:2:عام
+شمام|Melon|Cantaloupe:2:عام
+كمثرى|إجاص|Pear:2:عام
+جوز الهند|Coconut:2:عام
+أفوكادو|افوكادو|Avocado:2:عام
+توت|Berries|Blueberry|Raspberry:2:عام
+برقوق|Plum:2:عام
+يوسفي|يوسف أفندي|مندرين|Mandarin|Tangerine:2:عام
+جريب فروت|Grapefruit:2:عام
+بابايا|Papaya:3:عام
+باشن فروت|Passion fruit:3:عام
+ليتشي|Lychee:3:عام
+دراغون فروت|فاكهة التنين|Dragon fruit:3:عام
+طماطم|بندورة|Tomato:1:عام
+خيار|Cucumber:1:عام
+بطاطس|بطاطا|Potato:1:عام
+بصل|Onion:1:عام
+ثوم|Garlic:1:عام
+جزر|Carrot:1:عام
+خس|Lettuce:1:عام
+فلفل|Pepper:1:عام
+باذنجان|بيدنجان|Eggplant|Aubergine:1:عام
+كوسا|Zucchini|Courgette:2:عام
+بروكلي|Broccoli:2:عام
+قرنبيط|زهرة|Cauliflower:2:عام
+ملفوف|كرنب|Cabbage:2:عام
+سبانخ|Spinach:2:عام
+ذرة|Corn:1:عام
+بازلاء|بازيلاء|Peas:2:عام
+فجل|Radish:2:عام
+شمندر|بنجر|Beetroot|Beet:2:عام
+فطر|مشروم|Mushroom:2:عام
+بقدونس|Parsley:2:عام
+كرفس|Celery:3:عام
+خرشوف|Artichoke:3:عام
+هليون|Asparagus:3:عام
+`,va=`
+أسد|Lion:1:عام
+نمر|Tiger:1:عام
+فيل|Elephant:1:عام
+زرافة|Giraffe:1:عام
+حمار وحشي|Zebra:1:عام
+قرد|Monkey:1:عام
+غوريلا|Gorilla:1:عام
+دب|Bear:1:عام
+دب قطبي|Polar bear:2:عام
+باندا|Panda:1:عام
+كنغر|Kangaroo:1:عام
+كوالا|Koala:2:عام
+فرس النهر|Hippo|Hippopotamus:1:عام
+وحيد القرن|Rhino|Rhinoceros:1:عام
+قطة|قط|بس|Cat:1:عام
+كلب|Dog:1:عام
+فأر|Mouse|Rat:1:عام
+سنجاب|Squirrel:2:عام
+همستر|Hamster:2:عام
+خنزير|Pig:2:عام
+لاما|Llama|Alpaca:2:عام
+شمبانزي|Chimpanzee:2:عام
+أوزة|Goose:2:عام
+راكون|Raccoon:2:عام
+كسلان|Sloth:2:عام
+آكل النمل|Anteater:3:عام
+ظربان|Skunk:3:عام
+قندس|Beaver:3:عام
+غزال الرنة|رنة|Reindeer:2:عام
+أيل|Moose|Elk:3:عام
+بطريق|Penguin:1:عام
+فقمة|Seal:2:عام
+فظ|Walrus:3:عام
+ثور|Bull|Ox:1:عام
+يحمور|Antelope:3:عام
+نمس|Mongoose:3:عام
+خلد|Mole:3:عام
+`,Ta=`
+بطريق|Penguin:1:عام
+دجاجة|دجاج|Chicken|Hen:1:عام
+ديك رومي|حبش|Turkey:1:عام
+أوزة|وز|Goose:2:عام
+بجعة|Swan:2:عام
+طائر الطنان|Hummingbird:2:عام
+توكان|Toucan:3:عام
+كوكاتو|Cockatoo:3:عام
+ببغاء المكاو|Macaw:3:عام
+كيوي|Kiwi bird:3:عام
+إيمو|Emu:3:عام
+كاسواري|Cassowary:3:عام
+طائر الفينيق|Phoenix:3:عام
+نسر أصلع|Bald eagle:2:عام
+زرزور|Starling:3:عام
+روبن|Robin:3:عام
+`,Pa=`
+دودة|Worm:1:عام
+حلزون|Snail:1:عام
+قملة|Lice|Louse:2:عام
+برغوث|Flea:2:عام
+خنفساء الدعسوقة|دعسوقة|Ladybug|Ladybird:2:عام
+سرعوف|فرس النبي|Praying mantis|Mantis:2:عام
+يرقة|Caterpillar|Larva:2:عام
+عثة|Moth:2:عام
+يراعة|Firefly:3:عام
+ضفدع|Frog:1:عام
+علجوم|Toad:3:عام
+إغوانا|Iguana:2:عام
+أناكوندا|Anaconda:2:عام
+بايثون|Python:2:عام
+قراد|Tick:3:عام
+`,xa=`
+سمكة|سمك|Fish:1:عام
+سلمون|Salmon:1:عام
+فقمة|Seal:2:عام
+فرس البحر|Seahorse:2:عام
+حوت أزرق|Blue whale:2:عام
+أسماك القرش البيضاء|قرش أبيض|Great white shark|White shark:2:عام
+حوت قاتل|أوركا|Orca|Killer whale:2:عام
+راي|لخمة|Stingray|Manta ray:3:عام
+إسفنج|Sponge:3:عام
+أنقليس|ثعبان البحر|Eel:3:عام
+باراكودا|Barracuda:3:عام
+`,Ba=`
+برج إيفل|ايفل|Eiffel Tower|Eiffel:1:عام
+تمثال الحرية|Statue of Liberty:1:عام
+سور الصين العظيم|سور الصين|Great Wall of China|Great Wall:1:عام
+تاج محل|Taj Mahal:1:عام
+الكولوسيوم|كولوسيوم|Colosseum:1:عام
+برج بيزا|برج بيزا المائل|Leaning Tower of Pisa|Pisa:1:عام
+ساعة بيغ بن|بيغ بن|بق بن|Big Ben:1:عام
+ماتشو بيتشو|Machu Picchu:2:عام
+تمثال المسيح الفادي|المسيح الفادي|Christ the Redeemer:2:عام
+دار أوبرا سيدني|أوبرا سيدني|Sydney Opera House:2:عام
+جسر البوابة الذهبية|البوابة الذهبية|Golden Gate Bridge|Golden Gate:2:عام
+متحف اللوفر|اللوفر|Louvre:1:عام
+قوس النصر|Arc de Triomphe:2:عام
+ستونهنج|Stonehenge:2:عام
+آيا صوفيا|ايا صوفيا|Hagia Sophia:2:عام
+البيت الأبيض|White House:1:عام
+تايمز سكوير|Times Square:2:عام
+جبل رشمور|Mount Rushmore:3:عام
+ديزني لاند|Disneyland|Disney World:1:عام
+عين لندن|London Eye:2:عام
+قصر باكنغهام|Buckingham Palace:2:عام
+تايبيه 101|برج تايبيه|Taipei 101:3:عام
+أنغكور وات|Angkor Wat:3:عام
+البارثينون|الأكروبوليس|Parthenon|Acropolis:2:عام
+الساغرادا فاميليا|ساغرادا فاميليا|Sagrada Familia:2:عام
+الكرملين|Kremlin|Red Square:2:عام
+برج طوكيو|Tokyo Tower:3:عام
+جزيرة الفصح|Easter Island|Moai:3:عام
+تشيتشن إيتزا|Chichen Itza:3:عام
+نويشفانشتاين|Neuschwanstein:3:عام
+بوابة براندنبورغ|Brandenburg Gate:3:عام
+برج سي إن|CN Tower:3:عام
+الحاجز المرجاني العظيم|Great Barrier Reef:2:عام
+جراند كانيون|الأخدود العظيم|Grand Canyon:2:عام
+إمباير ستيت|Empire State Building|Empire State:2:عام
+`,La=`
+آينشتاين|اينشتاين|ألبرت أينشتاين|Einstein|Albert Einstein:1:عام
+نيوتن|إسحاق نيوتن|Newton|Isaac Newton:1:عام
+إديسون|توماس إديسون|Edison|Thomas Edison:1:عام
+تسلا|نيكولا تسلا|Nikola Tesla|Tesla:2:عام
+داروين|Darwin|Charles Darwin:2:عام
+غاليليو|جاليليو|Galileo:2:عام
+ماري كوري|Marie Curie|Curie:2:عام
+ستيفن هوكينغ|هوكينج|Stephen Hawking|Hawking:2:عام
+بيل غيتس|بيل جيتس|Bill Gates:1:عام
+ستيف جوبز|Steve Jobs:1:عام
+إيلون ماسك|ايلون ماسك|Elon Musk|Musk:1:عام
+مارك زوكربيرغ|زوكربيرج|Mark Zuckerberg|Zuckerberg:2:عام
+شكسبير|Shakespeare:1:عام
+تولستوي|Tolstoy:3:عام
+دوستويفسكي|Dostoevsky:3:عام
+أغاثا كريستي|اجاثا كريستي|Agatha Christie:2:عام
+ج ك رولينغ|رولينغ|JK Rowling|Rowling:3:عام
+فيكتور هوغو|Victor Hugo:3:عام
+ليوناردو دا فينشي|دافنشي|Da Vinci|Leonardo da Vinci:1:عام
+بيكاسو|Picasso:2:عام
+فان غوخ|فان جوخ|Van Gogh:2:عام
+موتسارت|Mozart:2:عام
+بيتهوفن|Beethoven:2:عام
+نابليون|Napoleon:1:عام
+الإسكندر الأكبر|Alexander the Great:2:عام
+يوليوس قيصر|Julius Caesar|Caesar:2:عام
+كليوباترا|Cleopatra:1:عام
+جنكيز خان|Genghis Khan:2:عام
+غاندي|Gandhi:1:عام
+نيلسون مانديلا|مانديلا|Nelson Mandela|Mandela:1:عام
+مارتن لوثر كينغ|Martin Luther King|MLK:2:عام
+أبراهام لينكولن|لينكولن|Abraham Lincoln|Lincoln:2:عام
+كولومبوس|كريستوفر كولومبوس|Columbus:2:عام
+ماركو بولو|Marco Polo:3:عام
+أرسطو|Aristotle:2:عام
+أفلاطون|Plato:2:عام
+سقراط|Socrates:2:عام
+فيثاغورس|Pythagoras:3:عام
+ابن سينا|Avicenna|Ibn Sina:2:عام
+الخوارزمي|Al Khwarizmi:3:عام
+مايكل جاكسون|Michael Jackson:1:عام
+تايلور سويفت|Taylor Swift:2:عام
+محمد علي كلاي|محمد علي|Muhammad Ali:1:عام
+مايكل جوردان|Michael Jordan|Jordan:2:عام
+`,Da=`
+كرسي|Chair:1:عام
+طاولة|Table:1:عام
+سرير|Bed:1:عام
+كنبة|كنب|Sofa|Couch:1:عام
+تلفزيون|تلفاز|TV|Television:1:عام
+ثلاجة|Fridge|Refrigerator:1:عام
+فرن|Oven:1:عام
+مكيف|Air conditioner|AC:1:عام
+غسالة|Washing machine|Washer:1:عام
+ميكرويف|Microwave:1:عام
+مروحة|Fan:1:عام
+مرآة|مراية|Mirror:1:عام
+ساعة|Clock|Watch:1:عام
+مصباح|لمبة|Lamp|Light bulb:1:عام
+باب|Door:1:عام
+نافذة|شباك|Window:1:عام
+ستارة|Curtain:1:عام
+دولاب|خزانة|Wardrobe|Closet|Cupboard:1:عام
+مكنسة|Broom|Vacuum:1:عام
+ملعقة|Spoon:1:عام
+شوكة|Fork:1:عام
+سكين|Knife:1:عام
+كوب|Cup|Glass|Mug:1:عام
+بطانية|لحاف|Blanket:1:عام
+منشفة|فوطة|Towel:1:عام
+صابون|Soap:1:عام
+فرشاة أسنان|Toothbrush:1:عام
+معجون أسنان|Toothpaste:2:عام
+شامبو|Shampoo:2:عام
+غلاية|كتل|Kettle:2:عام
+خلاط|Blender:2:عام
+محمصة|Toaster:2:عام
+مكواة|Iron:2:عام
+مجفف شعر|سشوار|Hair dryer:2:عام
+ريموت|Remote|Remote control:2:عام
+راوتر|Router|WiFi:2:عام
+شاحن|Charger:2:عام
+مقص|Scissors:2:عام
+مزهرية|Vase:3:عام
+رف|Shelf:2:عام
+درج|Drawer|Stairs:2:عام
+سلة مهملات|زبالة|Trash can|Bin:2:عام
+مخدة|وسادة|Pillow:1:عام
+سجادة|Carpet|Rug:1:عام
+صحن|Plate:1:عام
+قدر|Pot:1:عام
+`,Ea=`
+طبيب|دكتور|Doctor:1:عام
+معلم|مدرس|أستاذ|Teacher:1:عام
+مهندس|Engineer:1:عام
+طيار|Pilot:1:عام
+شرطي|Police|Policeman:1:عام
+إطفائي|Firefighter|Fireman:1:عام
+ممرض|ممرضة|Nurse:1:عام
+محامي|محامٍ|Lawyer:1:عام
+طباخ|شيف|Chef|Cook:1:عام
+نجار|Carpenter:1:عام
+سباك|Plumber:1:عام
+كهربائي|Electrician:1:عام
+حلاق|Barber:1:عام
+خباز|Baker:2:عام
+جزار|Butcher:2:عام
+مزارع|فلاح|Farmer:1:عام
+صياد|Fisherman|Hunter:2:عام
+سائق|Driver:1:عام
+مبرمج|Programmer|Developer:1:عام
+محاسب|Accountant:1:عام
+صحفي|Journalist:2:عام
+مصور|Photographer:2:عام
+رسام|فنان|Artist|Painter:2:عام
+ممثل|Actor:2:عام
+مغني|Singer:2:عام
+جندي|عسكري|Soldier:2:عام
+رائد فضاء|Astronaut:2:عام
+عالم|Scientist:2:عام
+صيدلي|Pharmacist:2:عام
+طبيب أسنان|Dentist:2:عام
+بيطري|Vet|Veterinarian:2:عام
+مضيف طيران|مضيفة|Flight attendant:2:عام
+قاضي|Judge:2:عام
+مترجم|Translator:2:عام
+خياط|Tailor:2:عام
+حداد|Blacksmith:3:عام
+ساعي البريد|Postman|Mailman:3:عام
+أمين مكتبة|Librarian:3:عام
+مهندس معماري|Architect:3:عام
+جيولوجي|Geologist:3:عام
+`,Na=`
+كرة القدم|كورة|Football|Soccer:1:عام
+كرة السلة|Basketball:1:عام
+كرة الطائرة|Volleyball:1:عام
+تنس|Tennis:1:عام
+سباحة|Swimming:1:عام
+ملاكمة|Boxing:1:عام
+كاراتيه|Karate:1:عام
+تايكوندو|Taekwondo:2:عام
+جودو|Judo:2:عام
+مصارعة|Wrestling:1:عام
+جري|ركض|Running:1:عام
+جمباز|Gymnastics:2:عام
+غولف|جولف|Golf:2:عام
+بيسبول|Baseball:2:عام
+كريكيت|Cricket:2:عام
+هوكي|Hockey:2:عام
+رجبي|Rugby:2:عام
+كرة اليد|Handball:2:عام
+تنس الطاولة|بينغ بونغ|Table tennis|Ping pong:2:عام
+بادل|Padel:2:عام
+بولينغ|Bowling:2:عام
+شطرنج|Chess:2:عام
+فورمولا 1|فورمولا ون|Formula 1|F1:1:عام
+ركوب الخيل|فروسية|Horse riding|Equestrian:2:عام
+ركوب الدراجات|دراجات|Cycling:2:عام
+تزلج|Skiing|Skating:2:عام
+ركمجة|ركوب الأمواج|Surfing:3:عام
+رماية|Shooting|Archery:2:عام
+مبارزة|Fencing:3:عام
+تسلق|Climbing:3:عام
+بلياردو|Billiards|Snooker|Pool:2:عام
+سهام|Darts:3:عام
+فنون قتالية مختلطة|إم إم إيه|MMA|UFC:2:عام
+كمال أجسام|Bodybuilding:3:عام
+رفع أثقال|Weightlifting:3:عام
+`,Ra=`
+عود|Oud:1:عام
+بيانو|Piano:1:عام
+جيتار|قيتار|غيتار|Guitar:1:عام
+كمان|Violin:1:عام
+طبل|Drum|Drums:1:عام
+ناي|Flute|Ney:1:عام
+قانون|Qanun:2:عام
+ساكسفون|Saxophone|Sax:2:عام
+ترومبيت|بوق|Trumpet:2:عام
+هارمونيكا|Harmonica:3:عام
+دف|رق|Tambourine|Daf:2:عام
+تشيلو|Cello:3:عام
+أكورديون|Accordion:3:عام
+هارب|قيثارة|Harp:3:عام
+كلارينيت|Clarinet:3:عام
+أورغ|Organ|Keyboard:2:عام
+ربابة|Rebab:2:عام
+طبلة|Darbuka|Tabla:2:عام
+إكسيليفون|Xylophone:3:عام
+`,Ha=`
+رأس|راس|Head:1:عام
+عين|Eye:1:عام
+أنف|خشم|Nose:1:عام
+أذن|اذن|Ear:1:عام
+فم|Mouth:1:عام
+يد|Hand:1:عام
+رجل|قدم|Leg|Foot:1:عام
+قلب|Heart:1:عام
+شعر|Hair:1:عام
+أسنان|سن|Teeth|Tooth:1:عام
+لسان|Tongue:1:عام
+إصبع|اصبع|Finger:1:عام
+ركبة|Knee:2:عام
+كتف|Shoulder:2:عام
+بطن|Stomach|Belly:1:عام
+رقبة|Neck:2:عام
+ظهر|Back:2:عام
+كبد|Liver:2:عام
+رئة|Lung:2:عام
+كلية|Kidney:2:عام
+دماغ|مخ|Brain:2:عام
+جلد|Skin:2:عام
+عظم|Bone:2:عام
+مرفق|كوع|Elbow:2:عام
+حاجب|Eyebrow:2:عام
+رموش|Eyelashes:3:عام
+بنكرياس|Pancreas:3:عام
+طحال|Spleen:3:عام
+`,Ga=`
+العربية|عربي|Arabic:1:عام
+الإنجليزية|انجليزي|English:1:عام
+الفرنسية|فرنسي|French:1:عام
+الإسبانية|اسباني|Spanish:1:عام
+الألمانية|الماني|German:1:عام
+الصينية|صيني|Chinese|Mandarin:1:عام
+اليابانية|ياباني|Japanese:1:عام
+الكورية|كوري|Korean:1:عام
+التركية|تركي|Turkish:1:عام
+الروسية|روسي|Russian:1:عام
+الإيطالية|ايطالي|Italian:2:عام
+البرتغالية|برتغالي|Portuguese:2:عام
+الهندية|هندي|Hindi:2:عام
+الأردية|اردو|Urdu:2:عام
+الفارسية|فارسي|Persian|Farsi:2:عام
+العبرية|Hebrew:3:عام
+اليونانية|يوناني|Greek:2:عام
+السواحلية|Swahili:3:عام
+الإندونيسية|Indonesian:3:عام
+الهولندية|Dutch:3:عام
+السويدية|Swedish:3:عام
+اللاتينية|Latin:3:عام
+الكردية|كردي|Kurdish:2:عام
+الأمازيغية|Amazigh|Berber:3:عام
+البنغالية|Bengali:3:عام
+`,Fa=`
+نايكي|نايك|Nike:1:عام
+أديداس|اديداس|Adidas:1:عام
+بوما|Puma:2:عام
+زارا|Zara:1:عام
+إتش آند إم|H&M:2:عام
+قوتشي|غوتشي|Gucci:1:عام
+لويس فيتون|Louis Vuitton|LV:1:عام
+شانيل|Chanel:2:عام
+ديور|Dior:2:عام
+رولكس|Rolex:1:عام
+ماكدونالدز|ماك|McDonalds|McDonald's:1:عام
+كنتاكي|KFC:1:عام
+ستاربكس|Starbucks:1:عام
+بيتزا هت|Pizza Hut:1:عام
+دومينوز|Dominos:2:عام
+برجر كنج|Burger King:1:عام
+صب واي|Subway:2:عام
+كوكاكولا|Coca Cola|Coke:1:عام
+بيبسي|Pepsi:1:عام
+ايكيا|IKEA:2:عام
+لوريال|L'Oreal|Loreal:3:عام
+سوني|Sony:2:عام
+كانون|Canon:3:عام
+ليغو|ليجو|Lego:2:عام
+ريد بول|Red Bull:2:عام
+نستله|Nestle:3:عام
+كيندر|Kinder:2:عام
+`,Ka=`
+مالي|Mali:2:عام
+تشاد|Chad:2:عام
+النيجر|Niger:2:عام
+الكاميرون|Cameroon:2:عام
+ساحل العاج|كوت ديفوار|Ivory Coast|Cote d'Ivoire:2:عام
+الكونغو|Congo:2:عام
+الكونغو الديمقراطية|DR Congo|DRC:3:عام
+أنغولا|انغولا|Angola:3:عام
+زامبيا|Zambia:3:عام
+زيمبابوي|Zimbabwe:3:عام
+موزمبيق|Mozambique:3:عام
+ناميبيا|Namibia:3:عام
+بوتسوانا|Botswana:3:عام
+رواندا|Rwanda:3:عام
+بوروندي|Burundi:3:عام
+إريتريا|اريتريا|Eritrea:3:عام
+جنوب السودان|South Sudan:2:عام
+الغابون|Gabon:3:عام
+غينيا|Guinea:3:عام
+غينيا بيساو|Guinea-Bissau:3:عام
+غينيا الاستوائية|Equatorial Guinea:3:عام
+سيراليون|Sierra Leone:3:عام
+ليبيريا|Liberia:3:عام
+توغو|Togo:3:عام
+بنين|Benin:3:عام
+بوركينا فاسو|Burkina Faso:3:عام
+غامبيا|Gambia:3:عام
+الرأس الأخضر|Cape Verde:3:عام
+أفريقيا الوسطى|Central African Republic|CAR:3:عام
+مالاوي|Malawi:3:عام
+ليسوتو|Lesotho:3:عام
+إسواتيني|سوازيلاند|Eswatini|Swaziland:3:عام
+موريشيوس|Mauritius:3:عام
+سيشل|Seychelles:3:عام
+أوزبكستان|اوزبكستان|Uzbekistan:2:عام
+تركمانستان|Turkmenistan:3:عام
+قيرغيزستان|Kyrgyzstan:3:عام
+طاجيكستان|Tajikistan:3:عام
+أذربيجان|اذربيجان|Azerbaijan:2:عام
+أرمينيا|ارمينيا|Armenia:3:عام
+جورجيا|Georgia:2:عام
+ميانمار|بورما|Myanmar|Burma:3:عام
+كمبوديا|Cambodia:3:عام
+لاوس|Laos:3:عام
+بوتان|Bhutan:3:عام
+المالديف|جزر المالديف|Maldives:2:عام
+بروناي|Brunei:3:عام
+تيمور الشرقية|East Timor|Timor-Leste:3:عام
+تايوان|Taiwan:2:عام
+سلوفاكيا|Slovakia:3:عام
+سلوفينيا|Slovenia:3:عام
+البوسنة|البوسنة والهرسك|Bosnia|Bosnia and Herzegovina:2:عام
+الجبل الأسود|مونتينيغرو|Montenegro:3:عام
+مقدونيا|مقدونيا الشمالية|North Macedonia|Macedonia:3:عام
+ألبانيا|البانيا|Albania:3:عام
+كوسوفو|Kosovo:3:عام
+بلغاريا|Bulgaria:3:عام
+مولدوفا|Moldova:3:عام
+بيلاروسيا|روسيا البيضاء|Belarus:3:عام
+ليتوانيا|Lithuania:3:عام
+لاتفيا|Latvia:3:عام
+إستونيا|استونيا|Estonia:3:عام
+لوكسمبورغ|لوكسمبورج|Luxembourg:3:عام
+موناكو|Monaco:3:عام
+مالطا|Malta:3:عام
+قبرص|Cyprus:2:عام
+أندورا|Andorra:3:عام
+سان مارينو|San Marino:3:عام
+الفاتيكان|Vatican:2:عام
+ليختنشتاين|Liechtenstein:3:عام
+الأوروغواي|أوروغواي|اوروجواي|Uruguay:2:عام
+غواتيمالا|جواتيمالا|Guatemala:3:عام
+هندوراس|Honduras:3:عام
+السلفادور|El Salvador:3:عام
+نيكاراغوا|Nicaragua:3:عام
+كوستاريكا|Costa Rica:3:عام
+بنما|Panama:2:عام
+جامايكا|Jamaica:2:عام
+هايتي|Haiti:3:عام
+الدومينيكان|جمهورية الدومينيكان|Dominican Republic:3:عام
+جزر البهاما|البهاما|Bahamas:3:عام
+ترينيداد وتوباغو|Trinidad and Tobago:3:عام
+باربادوس|Barbados:3:عام
+غيانا|Guyana:3:عام
+سورينام|Suriname:3:عام
+بليز|Belize:3:عام
+فيجي|Fiji:3:عام
+بابوا غينيا الجديدة|Papua New Guinea:3:عام
+ساموا|Samoa:3:عام
+تونغا|Tonga:3:عام
+اسكتلندا|Scotland:2:عام
+ويلز|Wales:3:عام
+إنجلترا|انجلترا|England:1:عام
+`,Ia=`
+طشقند|Tashkent:3:عام
+باكو|Baku:3:عام
+تبليسي|Tbilisi:3:عام
+يريفان|Yerevan:3:عام
+مينسك|Minsk:3:عام
+ريغا|Riga:3:عام
+فيلنيوس|Vilnius:3:عام
+تالين|Tallinn:3:عام
+صوفيا|Sofia:3:عام
+بلغراد|Belgrade:3:عام
+زغرب|Zagreb:3:عام
+ليوبليانا|Ljubljana:3:عام
+براتيسلافا|Bratislava:3:عام
+سراييفو|Sarajevo:3:عام
+تيرانا|Tirana:3:عام
+سكوبيه|Skopje:3:عام
+فاليتا|Valletta:3:عام
+نيقوسيا|Nicosia:3:عام
+لوكسمبورغ|Luxembourg:3:عام
+ريكيافيك|Reykjavik:3:عام
+ليما|Lima:3:عام
+سانتياغو|سانتياجو|Santiago:3:عام
+كاراكاس|Caracas:3:عام
+كيتو|Quito:3:عام
+لاباز|La Paz:3:عام
+أسونسيون|Asuncion:3:عام
+مونتيفيديو|Montevideo:3:عام
+بنما سيتي|Panama City:3:عام
+سان خوسيه|San Jose:3:عام
+كينغستون|Kingston:3:عام
+دكا|Dhaka:3:عام
+كولومبو|Colombo:3:عام
+ماليه|Male:3:عام
+تيمفو|Thimphu:3:عام
+نايبيداو|Naypyidaw:3:عام
+بنوم بنه|Phnom Penh:3:عام
+فينتيان|Vientiane:3:عام
+تايبيه|Taipei:3:عام
+أولان باتور|Ulaanbaatar:3:عام
+أستانا|استانا|Astana:3:عام
+بيشكك|Bishkek:3:عام
+دوشنبه|Dushanbe:3:عام
+عشق آباد|Ashgabat:3:عام
+كينشاسا|Kinshasa:3:عام
+لواندا|Luanda:3:عام
+لوساكا|Lusaka:3:عام
+هراري|Harare:3:عام
+مابوتو|Maputo:3:عام
+ويندهوك|Windhoek:3:عام
+كيغالي|Kigali:3:عام
+كمبالا|Kampala:3:عام
+دودوما|Dodoma:3:عام
+أسمرة|Asmara:3:عام
+جوبا|Juba:3:عام
+باماكو|Bamako:3:عام
+نيامي|Niamey:3:عام
+نجامينا|Ndjamena:3:عام
+ياوندي|Yaounde:3:عام
+ياموسوكرو|Yamoussoukro:3:عام
+أنتاناناريفو|Antananarivo:3:عام
+جيبوتي|Djibouti:3:عام
+موروني|Moroni:3:عام
+`;var $a=`
+السعودية=Saudi Arabia|Saudi|KSA
+الإمارات=UAE|United Arab Emirates|Emirates
+الكويت=Kuwait
+قطر=Qatar
+البحرين=Bahrain
+عمان=Oman
+geo-capitals:عمان=Amman
+geo-cities:عمان=Amman
+geo-cities:الجزائر=Algiers
+geo-cities:تونس=Tunis
+geo-cities:الكويت=Kuwait City
+geo-capitals:الكويت=Kuwait City
+مصر=Egypt
+السودان=Sudan
+العراق=Iraq
+سوريا=Syria
+الأردن=Jordan
+لبنان=Lebanon
+فلسطين=Palestine
+اليمن=Yemen
+المغرب=Morocco
+الجزائر=Algeria
+تونس=Tunisia
+ليبيا=Libya
+موريتانيا=Mauritania
+الصومال=Somalia
+جيبوتي=Djibouti
+جزر القمر=Comoros
+تركيا=Turkey|Turkiye
+إيران=Iran
+باكستان=Pakistan
+الهند=India
+الصين=China
+اليابان=Japan
+كوريا الجنوبية=South Korea|Korea
+كوريا الشمالية=North Korea
+أمريكا=USA|America|United States|US
+كندا=Canada
+المكسيك=Mexico
+البرازيل=Brazil
+الأرجنتين=Argentina
+كولومبيا=Colombia
+تشيلي=Chile
+بيرو=Peru
+فنزويلا=Venezuela
+كوبا=Cuba
+بوليفيا=Bolivia
+باراغواي=Paraguay
+الإكوادور=Ecuador
+بريطانيا=UK|Britain|United Kingdom|England|Great Britain
+فرنسا=France
+ألمانيا=Germany
+إيطاليا=Italy
+إسبانيا=Spain
+البرتغال=Portugal
+هولندا=Netherlands|Holland
+بلجيكا=Belgium
+سويسرا=Switzerland
+السويد=Sweden
+النرويج=Norway
+الدنمارك=Denmark
+فنلندا=Finland
+روسيا=Russia
+أوكرانيا=Ukraine
+بولندا=Poland
+اليونان=Greece
+النمسا=Austria
+أيرلندا=Ireland
+تشيكيا=Czechia|Czech Republic
+المجر=Hungary
+رومانيا=Romania
+صربيا=Serbia
+كرواتيا=Croatia
+أيسلندا=Iceland
+أستراليا=Australia
+نيوزيلندا=New Zealand
+إندونيسيا=Indonesia
+ماليزيا=Malaysia
+تايلاند=Thailand
+فيتنام=Vietnam
+الفلبين=Philippines
+سنغافورة=Singapore
+بنغلاديش=Bangladesh
+أفغانستان=Afghanistan
+نيبال=Nepal
+سريلانكا=Sri Lanka
+كازاخستان=Kazakhstan
+منغوليا=Mongolia
+جنوب أفريقيا=South Africa
+نيجيريا=Nigeria
+كينيا=Kenya
+إثيوبيا=Ethiopia
+غانا=Ghana
+السنغال=Senegal
+تنزانيا=Tanzania
+أوغندا=Uganda
+مدغشقر=Madagascar
+
+الرياض=Riyadh
+أبوظبي=Abu Dhabi
+الدوحة=Doha
+المنامة=Manama
+مسقط=Muscat
+صنعاء=Sanaa
+القاهرة=Cairo
+الخرطوم=Khartoum
+بغداد=Baghdad
+دمشق=Damascus
+عمّان=Amman
+بيروت=Beirut
+الرباط=Rabat
+الجزائر العاصمة=Algiers
+تونس العاصمة=Tunis
+طرابلس=Tripoli
+نواكشوط=Nouakchott
+مقديشو=Mogadishu
+أنقرة=Ankara
+طهران=Tehran
+إسلام آباد=Islamabad
+نيودلهي=New Delhi|Delhi
+بكين=Beijing|Peking
+طوكيو=Tokyo
+سيول=Seoul
+واشنطن=Washington|Washington DC
+أوتاوا=Ottawa
+مكسيكو سيتي=Mexico City
+برازيليا=Brasilia
+بوينس آيرس=Buenos Aires
+لندن=London
+باريس=Paris
+برلين=Berlin
+روما=Rome|Roma
+مدريد=Madrid
+لشبونة=Lisbon
+أمستردام=Amsterdam
+بروكسل=Brussels
+برن=Bern
+ستوكهولم=Stockholm
+أوسلو=Oslo
+كوبنهاغن=Copenhagen
+هلسنكي=Helsinki
+موسكو=Moscow
+كييف=Kyiv|Kiev
+وارسو=Warsaw
+أثينا=Athens
+فيينا=Vienna
+دبلن=Dublin
+براغ=Prague
+بودابست=Budapest
+بوخارست=Bucharest
+كانبيرا=Canberra
+ويلنغتون=Wellington
+جاكرتا=Jakarta
+كوالالمبور=Kuala Lumpur
+بانكوك=Bangkok
+هانوي=Hanoi
+مانيلا=Manila
+كابول=Kabul
+كاتماندو=Kathmandu
+بريتوريا=Pretoria
+نيروبي=Nairobi
+أديس أبابا=Addis Ababa
+أبوجا=Abuja
+أكرا=Accra
+دكار=Dakar
+هافانا=Havana
+بوغوتا=Bogota
+
+نهر النيل=Nile|Nile River
+نهر الفرات=Euphrates
+نهر دجلة=Tigris
+نهر الأردن=Jordan River
+نهر الأمازون=Amazon|Amazon River
+نهر المسيسيبي=Mississippi
+نهر الراين=Rhine
+نهر الدانوب=Danube
+نهر السين=Seine
+نهر التايمز=Thames
+نهر الغانج=Ganges
+نهر اليانغتسي=Yangtze
+نهر الكونغو=Congo River
+نهر النيجر=Niger River
+البحر الأبيض المتوسط=Mediterranean|Mediterranean Sea
+البحر الأحمر=Red Sea
+البحر الميت=Dead Sea
+بحر العرب=Arabian Sea
+الخليج العربي=Persian Gulf|Arabian Gulf|Gulf
+خليج عمان=Gulf of Oman
+البحر الأسود=Black Sea
+بحر قزوين=Caspian Sea|Caspian
+بحر البلطيق=Baltic Sea|Baltic
+بحر الصين الجنوبي=South China Sea
+بحر الكاريبي=Caribbean|Caribbean Sea
+المحيط الأطلسي=Atlantic|Atlantic Ocean
+المحيط الهادئ=Pacific|Pacific Ocean
+المحيط الهندي=Indian Ocean
+المحيط المتجمد الشمالي=Arctic Ocean|Arctic
+المحيط المتجمد الجنوبي=Southern Ocean|Antarctic Ocean
+جبل إيفرست=Everest|Mount Everest
+جبل كيليمانجارو=Kilimanjaro
+جبل فوجي=Fuji|Mount Fuji
+جبل طارق=Gibraltar
+جبل الشيخ=Mount Hermon|Hermon
+جبل أحد=Mount Uhud|Uhud
+جبل عرفات=Mount Arafat|Arafat
+جبل موسى=Mount Sinai
+جبل شمس=Jebel Shams
+جبال الألب=Alps
+جبال الهيمالايا=Himalayas|Himalaya
+جبال الأنديز=Andes
+جبال الأطلس=Atlas Mountains|Atlas
+جبال الروكي=Rocky Mountains|Rockies
+جبال الأوراس=Aures
+صحراء الربع الخالي=Empty Quarter|Rub al Khali
+صحراء النفود=Nafud
+صحراء سيناء=Sinai Desert|Sinai
+الصحراء الكبرى=Sahara|Sahara Desert
+صحراء كالاهاري=Kalahari
+صحراء غوبي=Gobi
+بحيرة فيكتوريا=Lake Victoria
+البحيرات العظمى=Great Lakes
+بحيرة طبرية=Sea of Galilee|Lake Tiberias
+شلالات نياغرا=Niagara Falls|Niagara
+قناة السويس=Suez Canal|Suez
+قناة بنما=Panama Canal
+مضيق هرمز=Strait of Hormuz|Hormuz
+مضيق باب المندب=Bab el Mandeb
+مضيق جبل طارق=Strait of Gibraltar
+مضيق البوسفور=Bosphorus
+
+نيويورك=New York|NYC
+لوس أنجلوس=Los Angeles|LA
+لاس فيغاس=Las Vegas|Vegas
+شيكاغو=Chicago
+ميامي=Miami
+سان فرانسيسكو=San Francisco
+تورنتو=Toronto
+فانكوفر=Vancouver
+مكسيكو=Mexico City
+ريو دي جانيرو=Rio de Janeiro|Rio
+ساو باولو=Sao Paulo
+مانشستر=Manchester
+ليفربول=Liverpool
+برمنغهام=Birmingham
+مارسيليا=Marseille
+ميونخ=Munich
+ميلانو=Milan
+البندقية=Venice
+فلورنسا=Florence
+برشلونة=Barcelona
+إشبيلية=Seville
+زيورخ=Zurich
+جنيف=Geneva
+اسطنبول=Istanbul
+أنطاليا=Antalya
+طرابزون=Trabzon
+سانت بطرسبرغ=Saint Petersburg|St Petersburg
+دبي=Dubai
+أوساكا=Osaka
+كيوتو=Kyoto
+شنغهاي=Shanghai
+هونغ كونغ=Hong Kong
+بالي=Bali
+مومباي=Mumbai|Bombay
+سيدني=Sydney
+ملبورن=Melbourne
+كيب تاون=Cape Town
+جوهانسبرغ=Johannesburg
+جدة=Jeddah|Jedda
+مكة المكرمة=Mecca|Makkah
+المدينة المنورة=Medina|Madinah
+عدن=Aden
+الإسكندرية=Alexandria
+حلب=Aleppo
+القدس=Jerusalem|Al Quds
+غزة=Gaza
+الدار البيضاء=Casablanca
+مراكش=Marrakech|Marrakesh
+الدمام=Dammam
+الطائف=Taif
+أبها=Abha
+تبوك=Tabuk
+الشارقة=Sharjah
+صلالة=Salalah
+الأقصر=Luxor
+أسوان=Aswan
+بورسعيد=Port Said
+حمص=Homs
+اللاذقية=Latakia
+العقبة=Aqaba
+رام الله=Ramallah
+نابلس=Nablus
+البصرة=Basra
+الموصل=Mosul
+فاس=Fes|Fez
+طنجة=Tangier
+سوسة=Sousse
+وهران=Oran
+بنغازي=Benghazi
+حائل=Hail
+نجران=Najran
+الإسماعيلية=Ismailia
+صيدا=Sidon|Saida
+صور=Tyre
+أربيل=Erbil
+شفشاون=Chefchaouen
+صفاقس=Sfax
+القيروان=Kairouan
+قسنطينة=Constantine
+موروني=Moroni
+
+زيدان=Zidane
+مارادونا=Maradona
+بيليه=Pele
+رونالدينيو=Ronaldinho
+هنري=Henry|Thierry Henry
+بيكهام=Beckham
+زلاتان=Zlatan|Ibrahimovic
+مودريتش=Modric
+دي بروين=De Bruyne
+سواريز=Suarez
+ليفاندوفسكي=Lewandowski
+أنشيلوتي=Ancelotti
+بيلينغهام=Bellingham
+فينيسيوس=Vinicius|Vini
+كاكا=Kaka
+إنييستا=Iniesta
+تشافي=Xavi
+راموس=Ramos|Sergio Ramos
+بوفون=Buffon
+كاسياس=Casillas
+نوير=Neuer
+سالم الدوسري=Salem Al Dawsari|Dawsari
+ياسر القحطاني=Yasser Al Qahtani
+سامي الجابر=Sami Al Jaber
+ماجد عبدالله=Majed Abdullah
+محمد نور=Mohammed Noor
+فهد المولد=Fahad Al Muwallad
+عمر عبدالرحمن=Omar Abdulrahman|Amoory
+أحمد حجازي=Hegazy
+محمد أبوتريكة=Aboutrika
+محمود الخطيب=Khatib
+حسام حسن=Hossam Hassan
+رياض محرز=Mahrez
+أشرف حكيمي=Hakimi
+حكيم زياش=Ziyech
+ياسين بونو=Bounou
+
+توتنهام=Tottenham|Spurs
+يوفنتوس=Juventus|Juve
+ميلان=AC Milan|Milan
+إنتر ميلان=Inter|Inter Milan
+أتلتيكو مدريد=Atletico Madrid|Atletico
+بورتو=Porto
+أياكس=Ajax
+بوروسيا دورتموند=Dortmund|Borussia Dortmund|BVB
+نابولي=Napoli
+الهلال=Al Hilal|Hilal
+النصر=Al Nassr|Nassr
+الاتحاد=Al Ittihad|Ittihad
+الأهلي السعودي=Al Ahli|Ahli
+الشباب=Al Shabab
+الاتفاق=Al Ettifaq|Ettifaq
+العين=Al Ain
+الوحدة=Al Wahda
+السد=Al Sadd
+الريان=Al Rayyan
+العربي=Al Arabi
+الأهلي المصري=Al Ahly|Ahly
+الزمالك=Zamalek
+الوداد=Wydad
+الرجاء=Raja
+الترجي=Esperance|Taraji
+الأخضر=Saudi national team
+
+ميتسوبيشي=Mitsubishi
+سوزوكي=Suzuki
+إنفينيتي=Infiniti
+سوبارو=Subaru
+كاديلاك=Cadillac
+كرايسلر=Chrysler
+لينكولن=Lincoln
+أوبل=Opel
+رينو=Renault
+بيجو=Peugeot
+سيتروين=Citroen
+مازيراتي=Maserati
+ألفا روميو=Alfa Romeo
+فيات=Fiat
+بنتلي=Bentley
+أستون مارتن=Aston Martin
+ماكلارين=McLaren
+جاكوار=Jaguar
+لاند روفر=Land Rover|Range Rover
+بوغاتي=Bugatti
+فولفو=Volvo
+شيري=Chery
+جيلي=Geely
+
+لينكدإن=LinkedIn
+بينتيريست=Pinterest
+ريديت=Reddit
+شاهد=Shahid
+أنغامي=Anghami
+نون=Noon
+علي إكسبريس=AliExpress
+شي إن=Shein
+أوبو=Oppo
+نوكيا=Nokia
+ويندوز=Windows
+أندرويد=Android
+إكس بوكس=Xbox
+نينتندو=Nintendo
+فيفا=FIFA|EA FC
+هنقرستيشن=HungerStation
+جاهز=Jahez
+مرسول=Mrsool
+أبشر=Absher
+تطبيق توكلنا=Tawakkalna
+ويكيبيديا=Wikipedia
+شات جي بي تي=ChatGPT|Chat GPT|OpenAI
+
+الشمس=Sun
+عطارد=Mercury
+الزهرة=Venus
+الأرض=Earth
+المريخ=Mars
+المشتري=Jupiter
+زحل=Saturn
+أورانوس=Uranus
+نبتون=Neptune
+بلوتو=Pluto
+القمر=Moon
+الهيدروجين=Hydrogen
+الهيليوم=Helium
+الأكسجين=Oxygen
+النيتروجين=Nitrogen
+الكربون=Carbon
+الصوديوم=Sodium
+الكالسيوم=Calcium
+الحديد=Iron
+النحاس=Copper
+الزنك=Zinc
+الذهب=Gold
+الفضة=Silver
+البلاتين=Platinum
+الألمنيوم=Aluminium|Aluminum
+الرصاص=Lead
+الزئبق=Mercury
+اليورانيوم=Uranium
+الكلور=Chlorine
+اليود=Iodine
+الفوسفور=Phosphorus
+الكبريت=Sulfur|Sulphur
+النيون=Neon
+الأرجون=Argon
+الراديوم=Radium
+الزرنيخ=Arsenic
+التيتانيوم=Titanium
+البوتاسيوم=Potassium
+المغنيسيوم=Magnesium
+الليثيوم=Lithium
+
+المنتقمون=Avengers|The Avengers
+الأسد الملك=The Lion King|Lion King
+آيرون مان=Iron Man
+سيد الخواتم=Lord of the Rings|LOTR
+حرب النجوم=Star Wars
+جوراسيك بارك=Jurassic Park|Jurassic World
+الشيطان يرتدي برادا=The Devil Wears Prada
+سريع وغاضب=Fast and Furious|Fast & Furious
+المهمة المستحيلة=Mission Impossible
+جيمس بوند=James Bond|007
+قراصنة الكاريبي=Pirates of the Caribbean
+ماتريكس=The Matrix|Matrix
+البداية=Inception
+المحارب=Gladiator
+العراب=The Godfather|Godfather
+قلب شجاع=Braveheart
+فورست غامب=Forrest Gump
+الطيار=Top Gun
+الجميلة والوحش=Beauty and the Beast
+سندريلا=Cinderella
+بياض الثلج=Snow White
+النائمة الجميلة=Sleeping Beauty
+ثلج وجليد=Frozen
+موانا=Moana
+ريمي=Ratatouille|Remy
+قصة لعبة=Toy Story
+البحث عن نيمو=Finding Nemo|Nemo
+شريك=Shrek
+الشرير=Despicable Me|Minions
+مدغشقر=Madagascar
+الكونغ فو باندا=Kung Fu Panda
+سيارات=Cars
+دنكيرك=Dunkirk
+انترستيلر=Interstellar
+
+لعبة العروش=Game of Thrones|GOT
+ذا أوفيس=The Office|Office
+ذا سمبسونز=The Simpsons|Simpsons
+فاميلي جاي=Family Guy
+ساوث بارك=South Park
+ذا وولكنج ديد=The Walking Dead|Walking Dead
+بريزون بريك=Prison Break
+لوست=Lost
+دكستر=Dexter
+غريز أناتومي=Greys Anatomy|Grey's Anatomy
+هاوس=House|House MD
+ذا كراون=The Crown|Crown
+فايكنغ=Vikings
+ذا ويتشر=The Witcher|Witcher
+ذا مندلوريان=The Mandalorian|Mandalorian
+بيكي بلايندرز=Peaky Blinders
+مني هايست=Money Heist
+ذا بيج بانغ ثيوري=The Big Bang Theory|Big Bang Theory
+كيف قابلت والدتكم=How I Met Your Mother|HIMYM
+شيرلوك=Sherlock
+دوكتور هو=Doctor Who
+ذا بوي=The Boys
+لوكي=Loki
+هاوس اوف دراجون=House of the Dragon
+ذا لاست اوف اس=The Last of Us
+إيميلي في باريس=Emily in Paris
+بلاك ميرور=Black Mirror
+لا كاسا دي بابيل=La Casa de Papel|Money Heist
+
+حريم السلطان=Magnificent Century|Muhtesem Yuzyil
+وادي الذئاب=Valley of the Wolves|Kurtlar Vadisi
+نور=Gumus|Noor
+العشق الممنوع=Ask-i Memnu|Forbidden Love
+سنوات الضياع=Ihlamurlar Altinda
+قيامة أرطغرل=Ertugrul|Dirilis Ertugrul|Resurrection Ertugrul
+المؤسس عثمان=Kurulus Osman|Osman
+ما ذنب فاطمة غول=Fatmagul
+إيزل=Ezel
+الحفرة=Cukur|The Pit
+حب للإيجار=Kiralik Ask|Love for Rent
+طائر الرفراف=Yali Capkini|Kingfisher
+الأخوة=Kardeslerim
+الطبيب المعجزة=Mucize Doktor|Good Doctor
+الأمانة=Emanet
+أنت اطرق بابي=Sen Cal Kapimi|Love is in the Air
+الحب لا يفهم الكلام=Ask Laftan Anlamaz
+تل الرياح=Ruzgarli Tepe
+فضيلة وبناتها=Fazilet Hanim
+عروس إسطنبول=Istanbullu Gelin
+الحب الأسود=Kara Sevda|Endless Love
+الأسيرة=Esaret|Redemption
+سامحيني=Beni Affet
+ابنتي=Kizim|My Daughter
+اليمين=Yemin|The Promise
+هبوط اضطراري للحب=Crash Landing on You|CLOY
+جوهرة القصر=Dae Jang Geum|Jewel in the Palace
+سوناتا الشتاء=Winter Sonata
+لعبة الحبار الكورية=Squid Game
+
+توم وجيري=Tom and Jerry|Tom & Jerry
+ميكي ماوس=Mickey Mouse|Mickey
+دونالد داك=Donald Duck|Donald
+ميني ماوس=Minnie Mouse|Minnie
+بوباي=Popeye
+تويتي=Tweety
+باغز باني=Bugs Bunny
+بيتر بان=Peter Pan
+علاء الدين=Aladdin
+أسد الغابة=Simba|Lion King
+ماوكلي=Mowgli
+بينوكيو=Pinocchio
+دامبو=Dumbo
+حمار شريك=Donkey
+دوري=Dory
+وودي=Woody
+باز لايتير=Buzz Lightyear|Buzz
+ولي=WALL-E|Wall E
+مارفن=Marvin
+ساسكي=Sasuke
+لوفي=Luffy|Monkey D Luffy
+زورو=Zoro
+فيجيتا=Vegeta
+ايتشيغو=Ichigo
+دورايمون=Doraemon
+نوبيتا=Nobita
+سيلور مون=Sailor Moon
+هايدي=Heidi
+ماروكو=Maruko|Chibi Maruko
+أبطال الديجيتال=Digimon
+جزيرة الكنز=Treasure Island
+
+ليوناردو دي كابريو=Leonardo DiCaprio|DiCaprio|Leo
+دواين جونسون=Dwayne Johnson|The Rock
+روبرت داوني جونيور=Robert Downey Jr|RDJ
+كريس إيفانز=Chris Evans
+كريس هيمسورث=Chris Hemsworth
+بروس لي=Bruce Lee
+فين ديزل=Vin Diesel
+أرنولد شوارزنيجر=Arnold Schwarzenegger|Arnold
+سيلفستر ستالون=Sylvester Stallone|Stallone
+جيسون ستاثام=Jason Statham|Statham
+كيانو ريفز=Keanu Reeves
+مورغان فريمان=Morgan Freeman
+دنزل واشنطن=Denzel Washington|Denzel
+توم هانكس=Tom Hanks
+روبرت دي نيرو=Robert De Niro|De Niro
+آل باتشينو=Al Pacino|Pacino
+مارلون براندو=Marlon Brando|Brando
+هيو جاكمان=Hugh Jackman
+ريان رينولدز=Ryan Reynolds
+مات ديمون=Matt Damon
+جورج كلوني=George Clooney
+آنجلينا جولي=Angelina Jolie
+سكارليت جوهانسون=Scarlett Johansson
+جينيفر لورانس=Jennifer Lawrence
+إيما واتسون=Emma Watson
+إيما ستون=Emma Stone
+مارغوت روبي=Margot Robbie
+أنا دي أرماس=Ana de Armas
+زيندايا=Zendaya
+تيموثي شالاميه=Timothee Chalamet
+شاكيرا=Shakira
+نيكول كيدمان=Nicole Kidman
+سلمى حايك=Salma Hayek
+
+طاش ما طاش=Tash Ma Tash
+سيلفي=Selfie
+العاصوف=Al Asouf
+أم هارون=Um Haroun
+باب الحارة=Bab Al Hara
+الهيبة=Al Hayba
+الرسالة=The Message
+عمارة يعقوبيان=The Yacoubian Building
+كفرناحوم=Capernaum
+وجدة=Wadjda
+معركة الجزائر=The Battle of Algiers
+عمر=Omar
+سكر بنات=Caramel
+الجنة الآن=Paradise Now
+يد إلهية=Divine Intervention
+بيروت الغربية=West Beirut
+
+عادل إمام=Adel Emam|Adel Imam
+أحمد حلمي=Ahmed Helmy
+محمد هنيدي=Mohamed Henedy
+أحمد زكي=Ahmed Zaki
+محمد رمضان=Mohamed Ramadan
+فاتن حمامة=Faten Hamama
+سعاد حسني=Soad Hosny
+عمر الشريف=Omar Sharif
+يسرا=Yousra|Yusra
+ناصر القصبي=Nasser Al Qasabi
+تيم حسن=Taim Hasan
+دريد لحام=Duraid Lahham
+هند صبري=Hend Sabry
+منى زكي=Mona Zaki
+أحمد السقا=Ahmed El Sakka
+
+كبسة=Kabsa|Kabsah
+مندي=Mandi
+سمبوسة=Samosa|Sambosa
+كشري=Koshari|Koshary
+ملوخية=Molokhia|Mulukhiyah
+فول=Foul|Ful|Fava beans
+فلافل=Falafel|Taameya
+فتة=Fatteh|Fattah
+محشي=Mahshi|Stuffed vegetables
+منسف=Mansaf
+مقلوبة=Maqluba|Maqlouba
+كبة=Kibbeh|Kubba
+شاورما=Shawarma|Shawerma
+حمص=Hummus|Houmous|Chickpeas
+فتوش=Fattoush
+تبولة=Tabbouleh|Tabouli
+ورق عنب=Vine leaves|Dolma|Grape leaves|Warak enab
+كسكس=Couscous
+طاجين=Tagine|Tajine
+عدس=Lentils|Lentil soup
+مظبي=Madfoon|Mathbi
+جريش=Jareesh
+مرقوق=Margoog|Marqooq
+هريس=Harees|Haleem
+مطبق=Mutabbaq|Murtabak
+عصيدة=Asida|Aseeda
+مسقعة=Moussaka
+حواوشي=Hawawshi
+مجدرة=Mujadara
+مسخن=Musakhan
+لحم بعجين=Lahm bi ajeen|Sfiha
+بسطيلة=Pastilla|Bastilla
+حريرة=Harira
+بريك=Brik|Bourek
+باميا=Okra|Bamia
+كوارع=Trotters|Kawareh
+
+كنافة=Kunafa|Knafeh|Kunafeh|Kanafeh
+بقلاوة=Baklava
+بسبوسة=Basbousa|Revani
+قطايف=Qatayef|Atayef
+أم علي=Om Ali|Umm Ali
+لقيمات=Luqaimat|Lgaimat
+مهلبية=Muhallebi|Mahalabia
+رز بلبن=Rice pudding
+معمول=Maamoul
+حلاوة طحينية=Halva|Halawa
+زلابية=Zalabia|Jalebi
+غريبة=Ghraybeh
+كعك العيد=Kahk
+راحة الحلقوم=Turkish delight|Lokum
+مقروض=Makroud
+كعب الغزال=Kaab el ghazal|Gazelle horns
+شباكية=Chebakia
+
+قهوة عربية=Arabic coffee|Coffee|Gahwa
+قهوة تركية=Turkish coffee
+شاي بالنعناع=Mint tea
+شاي كرك=Karak|Karak tea
+شاي بالحليب=Milk tea
+شاي=Tea
+ينسون=Anise
+عرق سوس=Licorice|Liquorice
+تمر هندي=Tamarind
+كركديه=Hibiscus|Karkade
+قمر الدين=Qamar al din|Apricot juice
+عصير ليمون بالنعناع=Lemon mint|Limonana
+عصير مانجو=Mango juice
+عصير فراولة=Strawberry juice
+عصير برتقال=Orange juice
+لبن=Laban|Buttermilk
+قرفة=Cinnamon
+زنجبيل=Ginger
+سحلب=Sahlab|Salep
+جلاب=Jallab
+لبن عيران=Ayran
+عصير قصب=Sugarcane juice
+عصير جوافة=Guava juice
+سوبيا=Sobia
+فيمتو=Vimto
+شاي أخضر=Green tea
+حليب الإبل=Camel milk
+حلبة=Fenugreek|Helba
+شراب اللوز=Almond milk
+ماء الورد=Rose water
+ماء الشعير=Barbican|Malt drink
+
+ذئب عربي=Wolf
+مها عربي=Oryx|Arabian oryx
+جمل=Camel
+ظبي=Gazelle
+غزال=Deer
+نمر عربي=Leopard|Arabian leopard|Tiger
+ثعلب=Fox
+قنفذ=Hedgehog
+حصان عربي=Horse|Arabian horse
+حمار=Donkey
+ماعز=Goat
+خروف=Sheep|Lamb
+بقرة=Cow
+ناقة=She-camel
+وعل=Ibex
+فهد=Cheetah
+ضبع=Hyena
+فنك=Fennec|Fennec fox
+وشق=Lynx|Caracal
+ابن آوى=Jackal
+أرنب بري=Rabbit|Hare
+جربوع=Jerboa
+جاموس=Buffalo
+خفاش=Bat
+خنزير بري=Wild boar|Boar
+سلوقي=Saluki
+قط الرمل=Sand cat
+غرير=Badger|Honey badger
+قرد المكاك=Macaque
+أسد الأطلس=Atlas lion|Barbary lion
+
+صقر=Falcon
+شاهين=Peregrine falcon|Peregrine
+عقاب=Eagle
+نسر=Vulture|Eagle
+بومة=Owl
+غراب=Crow|Raven
+هدهد=Hoopoe
+حمامة=Pigeon|Dove
+عصفور=Sparrow
+بلبل=Bulbul|Nightingale
+ببغاء=Parrot
+نعامة=Ostrich
+كناري=Canary
+ديك=Rooster|Chicken|Hen
+بطة=Duck
+باز=Hawk|Goshawk
+حدأة=Kite
+يمامة=Turtle dove
+طاووس=Peacock
+حبارى=Houbara|Bustard
+قطا=Sandgrouse
+سمان=Quail
+حجل=Partridge
+كروان=Curlew|Stone curlew
+نورس=Seagull|Gull
+بجع=Pelican|Swan
+نحام=Flamingo
+لقلق=Stork
+شحرور=Blackbird
+عندليب=Nightingale
+سنونو=Swallow
+مالك الحزين=Heron
+أبو منجل=Ibis
+صرد=Shrike
+قبرة=Lark
+حسون=Goldfinch
+نقار الخشب=Woodpecker
+
+ضب=Dhub|Spiny-tailed lizard|Uromastyx
+حرباء=Chameleon
+سحلية=Lizard
+عقرب=Scorpion
+أفعى=Snake|Viper
+ثعبان=Serpent|Snake
+سلحفاة=Turtle|Tortoise
+خنفساء=Beetle
+نملة=Ant
+عنكبوت=Spider
+نحلة=Bee
+صرصور=Cockroach
+فراشة=Butterfly
+ذبابة=Fly
+بعوضة=Mosquito
+ورل=Monitor lizard
+برص=Gecko
+كوبرا=Cobra
+جراد=Locust|Grasshopper
+دبور=Wasp|Hornet
+تمساح=Crocodile|Alligator
+أفعى القرن=Horned viper
+أم أربع وأربعين=Centipede
+جعران=Scarab|Dung beetle
+رتيلاء=Tarantula
+يعسوب=Dragonfly
+سقنقور=Skink
+
+هامور=Hamour|Grouper
+ربيان=Shrimp|Prawn
+قرش=Shark
+دلفين=Dolphin
+أخطبوط=Octopus
+تونة=Tuna
+ساردين=Sardine
+حوت=Whale
+شعري=Emperor fish
+كنعد=Kingfish|Kanad
+صافي=Rabbitfish|Safi
+زبيدي=Pomfret|Zubaidi
+قبقب=Crab
+حبار=Squid|Cuttlefish
+سلطعون=Crab
+كركند=Lobster
+أبو سيف=Swordfish
+سلحفاة خضراء=Green turtle|Sea turtle
+سمكة المهرج=Clownfish
+قنديل البحر=Jellyfish
+نجم البحر=Starfish|Sea star
+محار=Oyster|Clam|Mussel
+مرجان=Coral
+سلحفاة منقار الصقر=Hawksbill turtle
+قرش الحوت=Whale shark
+أطوم=Dugong
+سمكة الببغاء=Parrotfish
+قنفذ البحر=Sea urchin
+نفاخ=Pufferfish|Puffer fish
+
+برج خليفة=Burj Khalifa
+الأهرامات=Pyramids|Pyramids of Giza|Giza Pyramids
+أبو الهول=Sphinx|Great Sphinx
+برج العرب=Burj Al Arab
+العلا=AlUla|Al Ula
+البتراء=Petra
+تدمر=Palmyra
+معبد الكرنك=Karnak
+قرطاج=Carthage
+مسجد الحسن الثاني=Hassan II Mosque
+مسجد الشيخ زايد=Sheikh Zayed Mosque|Sheikh Zayed Grand Mosque
+قلعة صلاح الدين=Cairo Citadel|Saladin Citadel
+مكتبة الإسكندرية=Bibliotheca Alexandrina|Library of Alexandria
+برج المملكة=Kingdom Tower|Kingdom Centre
+برج الفيصلية=Al Faisaliah
+مدائن صالح=Hegra|Madain Saleh
+سقطرى=Socotra
+قصر المصمك=Masmak|Masmak Fort
+حي الطريف=Diriyah|At-Turaif
+متحف اللوفر أبوظبي=Louvre Abu Dhabi
+جسر الملك فهد=King Fahd Causeway
+نافورة الملك فهد=King Fahd Fountain
+وادي رم=Wadi Rum
+قلعة حلب=Citadel of Aleppo
+الجامع الأموي=Umayyad Mosque
+قلعة بعلبك=Baalbek
+صخرة الروشة=Raouche|Pigeon Rocks
+مغارة جعيتا=Jeita Grotto
+وادي الملوك=Valley of the Kings
+معبد أبو سمبل=Abu Simbel
+قلعة قايتباي=Qaitbay Citadel
+خان الخليلي=Khan el Khalili
+ميدان التحرير=Tahrir Square
+ساحة جامع الفنا=Jemaa el Fna
+سد مأرب=Marib Dam
+شبام حضرموت=Shibam
+قلعة الكرك=Kerak Castle
+معبد فيلة=Philae
+مدرج الجم=El Jem
+ملوية سامراء=Malwiya|Samarra minaret
+
+المتنبي=Al Mutanabbi|Mutanabbi
+أحمد شوقي=Ahmed Shawqi
+نزار قباني=Nizar Qabbani
+محمود درويش=Mahmoud Darwish
+نجيب محفوظ=Naguib Mahfouz
+جبران خليل جبران=Khalil Gibran|Gibran
+طه حسين=Taha Hussein
+ابن خلدون=Ibn Khaldun
+ابن رشد=Averroes|Ibn Rushd
+ابن بطوطة=Ibn Battuta
+امرؤ القيس=Imru al Qais
+أبو نواس=Abu Nuwas
+غسان كنفاني=Ghassan Kanafani
+توفيق الحكيم=Tawfiq al Hakim
+الطيب صالح=Tayeb Salih
+غازي القصيبي=Ghazi Al Gosaibi
+أدونيس=Adonis
+الجاحظ=Al Jahiz
+
+دلة=Dallah|Coffee pot
+فنجان=Cup|Coffee cup
+مبخرة=Incense burner|Mabkhara
+عود=Oud|Agarwood
+بخور=Incense|Bakhoor
+سجادة=Carpet|Rug|Prayer mat
+سبحة=Prayer beads|Misbaha|Tasbih
+مخدة=Pillow|Cushion
+براد شاي=Teapot|Kettle
+قدر=Pot|Cooking pot
+صينية=Tray
+صحن=Plate|Dish
+شماغ=Shemagh
+غترة=Ghutra
+عقال=Agal|Iqal
+ثوب=Thobe|Thawb|Dishdasha
+عباءة=Abaya
+فانوس=Lantern
+طاقية=Cap|Taqiyah
+طربوش=Fez|Tarboosh
+جلابية=Galabeya|Jalabiya
+قفطان=Kaftan|Caftan
+حصيرة=Mat
+سفرة=Dining table|Sufra
+إبريق=Jug|Pitcher|Ewer
+مفرش=Tablecloth
+قفة=Basket
+جرة=Jar
+`;var he=new Map;for(let e of $a.split(`
+`)){let a=e.indexOf("=");if(a<1)continue;let n=e.slice(0,a).trim(),o=n.indexOf(":"),r=o>0?n.slice(0,o):"",l=X(o>0?n.slice(o+1):n),c=r?`${r}:${l}`:l;he.set(c,[...he.get(c)||[],...e.slice(a+1).split("|").map(u=>u.trim()).filter(Boolean)])}function S(e,a,...n){let o=[],r=new Map;for(let l of n.join(`
+`).split(`
+`).map(c=>c.trim()).filter(Boolean)){let[c,u,i]=l.split(":"),k=c.split("|").map(v=>v.trim()).filter(Boolean),M=k.map(X),T=M.map(v=>he.get(`${e}:${v}`)).find(Boolean)||M.map(v=>he.get(v)).find(Boolean);T&&k.push(...T);let H=k.map(X),C=H.map(v=>r.get(v)).find(Boolean);C||(C={id:`${e}-${o.length}`,names:[],tier:Number(u)||2,region:i},o.push(C)),k.forEach((v,E)=>{let j=H[E];!j||r.has(j)||(r.set(j,C),C.names.push(v))})}return{id:e,text:a,entries:o}}var It=`
 طاش ما طاش|طاش:1:خليجي
 سيلفي:1:خليجي
 العاصوف:2:خليجي
@@ -1123,7 +2805,7 @@ button, input { font: inherit; color: inherit; }
 نسيبتي العزيزة:2:مغاربي
 أولاد مفيدة:3:مغاربي
 نوبة:3:مغاربي
-`,sn=`
+`,$t=`
 الرسالة:1:عام
 عمارة يعقوبيان:1:مصري
 الإرهاب والكباب:1:مصري
@@ -1165,7 +2847,7 @@ button, input { font: inherit; color: inherit; }
 حلق الوادي:3:مغاربي
 صمت القصور:3:مغاربي
 عمر قتلاتو الرجلة:3:مغاربي
-`,on=`
+`,Ot=`
 عادل إمام:1:مصري
 أحمد حلمي:1:مصري
 محمد هنيدي:1:مصري
@@ -1216,7 +2898,7 @@ button, input { font: inherit; color: inherit; }
 نبيلة عبيد:3:مصري
 حسين فهمي:3:مصري
 عبد المنعم مدبولي:3:مصري
-`,rn=`
+`,jt=`
 كبسة:1:خليجي
 مندي:1:خليجي
 سمبوسة:1:عام
@@ -1261,7 +2943,7 @@ button, input { font: inherit; color: inherit; }
 رفيسة:3:مغاربي
 شخشوخة:3:مغاربي
 لبلابي:3:مغاربي
-`,an=`
+`,zt=`
 كنافة|كنافة نابلسية:1:شامي
 بقلاوة:1:شامي
 بسبوسة|هريسة|نمورة:1:عام
@@ -1295,7 +2977,7 @@ button, input { font: inherit; color: inherit; }
 شعيبيات:3:شامي
 بلورية:3:شامي
 رواني:3:مصري
-`,ln=`
+`,Wt=`
 قهوة عربية|قهوة سعودية|قهوة:1:خليجي
 قهوة تركية:1:عام
 شاي بالنعناع|شاي نعناع:1:مغاربي
@@ -1332,7 +3014,7 @@ button, input { font: inherit; color: inherit; }
 ماء الزهر:3:عام
 شاي بالزعفران:3:خليجي
 ماء الشعير:3:عام
-`,cn=`
+`,Jt=`
 ذئب عربي|ذئب:1:خليجي
 مها عربي|مها:1:خليجي
 جمل:1:عام
@@ -1364,7 +3046,7 @@ button, input { font: inherit; color: inherit; }
 غرير:3:عام
 قرد المكاك|مكاك:3:مغاربي
 أسد الأطلس:3:مغاربي
-`,un=`
+`,qt=`
 صقر:1:خليجي
 شاهين:1:خليجي
 عقاب:1:عام
@@ -1404,7 +3086,7 @@ button, input { font: inherit; color: inherit; }
 قبرة:3:عام
 حسون:3:عام
 نقار الخشب:3:عام
-`,dn=`
+`,Vt=`
 ضب:1:خليجي
 حرباء:1:عام
 سحلية:1:عام
@@ -1434,7 +3116,7 @@ button, input { font: inherit; color: inherit; }
 يعسوب:3:عام
 عظاءة:3:عام
 سقنقور:3:عام
-`,pn=`
+`,Ut=`
 هامور:1:خليجي
 ربيان|روبيان|جمبري:1:عام
 قرش:1:عام
@@ -1467,7 +3149,7 @@ button, input { font: inherit; color: inherit; }
 سمكة الببغاء:3:عام
 قنفذ البحر:3:عام
 نفاخ|سمكة النفاخ:3:عام
-`,fn=`
+`,Yt=`
 الرياض:1:خليجي
 جدة:1:خليجي
 مكة المكرمة|مكة:1:خليجي
@@ -1531,7 +3213,7 @@ button, input { font: inherit; color: inherit; }
 قسنطينة:3:مغاربي
 جيبوتي:3:عام
 موروني:3:عام
-`,mn=`
+`,Zt=`
 برج خليفة:1:خليجي
 الأهرامات|أهرامات الجيزة|الاهرام:1:مصري
 أبو الهول:1:مصري
@@ -1574,7 +3256,7 @@ button, input { font: inherit; color: inherit; }
 معبد فيلة|جزيرة فيلة:3:مصري
 مدرج الجم:3:مغاربي
 ملوية سامراء:3:عام
-`,hn=`
+`,_t=`
 المتنبي:1:عام
 أحمد شوقي:1:مصري
 نزار قباني:1:شامي
@@ -1620,7 +3302,7 @@ button, input { font: inherit; color: inherit; }
 الطاهر بن جلون:3:مغاربي
 رضوى عاشور:3:مصري
 تركي الحمد:3:خليجي
-`,yn=`
+`,Qt=`
 دلة:1:خليجي
 فنجان:1:عام
 مبخرة|مجمر:1:خليجي
@@ -1656,10 +3338,10 @@ button, input { font: inherit; color: inherit; }
 مهباج|نجر:3:خليجي
 مهراس:3:عام
 مداس:3:عام
-`,j=[{id:"movies",title:"الأفلام والمسلسلات العربية",prompts:[g("movies-series","اذكر مسلسلاً عربياً",nn),g("movies-films","اذكر فيلماً عربياً",sn),g("movies-actors","اذكر ممثلاً أو ممثلة من العالم العربي",on)]},{id:"food",title:"الأكلات والمشروبات العربية",prompts:[g("food-dishes","اذكر أكلة عربية",rn),g("food-sweets","اذكر حلوى عربية",an),g("food-drinks","اذكر مشروباً عربياً",ln)]},{id:"animals",title:"الحيوانات والطيور العربية",prompts:[g("animals-mammals","اذكر حيواناً ثديياً من البيئة العربية",cn),g("animals-birds","اذكر طائراً من البيئة العربية",un),g("animals-reptiles","اذكر زاحفاً أو حشرة من البيئة العربية",dn),g("animals-sea","اذكر كائناً بحرياً من الخليج العربي أو البحر الأحمر",pn)]},{id:"culture",title:"الثقافة العامة العربية",prompts:[g("culture-cities","اذكر مدينة عربية",fn),g("culture-landmarks","اذكر معلماً سياحياً أو أثرياً في العالم العربي",mn),g("culture-writers","اذكر شاعراً أو أديباً أو مفكراً عربياً",hn),g("culture-items","اذكر شيئاً تجده في البيت العربي",yn)]},{id:"geo",title:"الجغرافيا",prompts:[g("geo-countries","اذكر دولة من دول العالم",Ke),g("geo-capitals","اذكر عاصمة دولة",Qe),g("geo-nature","اذكر نهراً أو بحراً أو محيطاً أو جبلاً أو صحراء",Xe),g("geo-cities","اذكر مدينة مشهورة في العالم",Ze)]},{id:"general",title:"معلومات عامة",prompts:[g("gen-football","اذكر لاعب كرة قدم مشهوراً",et),g("gen-clubs","اذكر نادياً أو منتخباً في كرة القدم",tt),g("gen-cars","اذكر ماركة سيارات",nt),g("gen-tech","اذكر تطبيقاً أو شركة أو لعبة إلكترونية",st),g("gen-science","اذكر كوكباً أو عنصراً كيميائياً",ot)]},{id:"world",title:"أفلام ومسلسلات عالمية",prompts:[g("world-films","اذكر فيلماً أجنبياً مشهوراً",rt),g("world-series","اذكر مسلسلاً أجنبياً",at),g("world-turkish","اذكر مسلسلاً تركياً أو كورياً مدبلجاً",it),g("world-cartoons","اذكر شخصية كرتونية أو أنمي",lt),g("world-actors","اذكر ممثلاً أو ممثلة عالمية",ct)]}];var me=10,Ce=2,bn=4,kn={1:10,2:20,3:35},Ee=50,vn=5e3,wn=8e3,de=(e,t,s,r)=>Number.isFinite(+e)?Math.min(s,Math.max(t,Math.round(+e))):r;function gn(e){let t=(typeof e=="string"?e:"").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff]/g,"").replace(/\s+/g," ").trim();return Array.from(t).slice(0,16).join("")||"لاعب"}function he(e={},t=Math.random,s=j){let r=s.map(l=>l.id),o=(e.categories||[]).filter(l=>r.includes(l));return{settings:{categories:o.length?o:r,rounds:de(e.rounds,1,10,3),turnMax:de(e.turnMax,15,60,30)},rng:t,bank:s,phase:"lobby",players:[],seq:0,clock:0,roundNo:0,prompt:null,category:null,used:[],usedNames:[],usedPromptIds:[],turn:null,fuseEnd:null,last:null,result:null}}var I=e=>{e.seq++},ye=(e,t)=>e.players.find(s=>s.id===t),pe=e=>e.players.filter(t=>t.alive),dt=e=>Math.round(e.settings.turnMax/3),xn=e=>Math.min(wn,dt(e)*1e3);function Pe(e){let t=dt(e),s=e.settings.turnMax;return(t+Math.floor(e.rng()*(s-t+1)))*1e3}function $e(e){if(e.phase!=="round"||e.fuseEnd==null)return!1;let t=e.fuseEnd-e.clock;return t>0&&t<=vn}function Ne(e,t){let s=e.players,r=s.findIndex(o=>o.id===t);for(let o=1;o<=s.length;o++){let l=s[(r+o+s.length)%s.length];if(l.alive&&l.id!==t)return l.id}return null}function pt(e,t){let s=Math.max(e.fuseEnd-t,xn(e));e.fuseEnd=t+s}function Le(e,{id:t,nick:s,avatar:r}){return ye(e,t)||e.players.length>=me?!1:(e.players.push({id:t,nick:gn(s),avatar:(typeof r=="string"&&r.trim()?r:"🐺").slice(0,8),lives:Ce,score:0,alive:!1,spectator:e.phase!=="lobby"}),I(e),!0)}function ft(e,t,s=e.clock){let r=ye(e,t);if(!r)return;e.clock=Math.max(e.clock,s);let o=e.phase==="round"&&e.turn===t,l=o?Ne(e,t):null;if(r.alive=!1,e.players.splice(e.players.indexOf(r),1),I(e),e.phase==="between"&&e.players.length<2){e.phase="over",I(e);return}if(e.phase!=="round")return;if(pe(e).length<=1)return fe(e,"last");o&&(e.turn=l,pt(e,e.clock))}function Sn(e){let t=e.bank.filter(l=>e.settings.categories.includes(l.id)).flatMap(l=>l.prompts.map(c=>({p:c,c:l}))),s=t.filter(({p:l})=>!e.usedPromptIds.includes(l.id));s.length||(e.usedPromptIds=[],s=t);let{p:r,c:o}=s[Math.floor(e.rng()*s.length)%s.length];e.usedPromptIds.push(r.id),e.prompt=r,e.category=o}function mt(e,t){e.roundNo++,e.clock=t,Sn(e);for(let s of e.players)s.spectator=!1,s.alive=!0,s.lives=Ce;e.used=[],e.usedNames=[],e.result=null,e.last=null,e.phase="round",e.turn=e.players[(e.roundNo-1)%e.players.length].id,e.fuseEnd=t+Pe(e),I(e)}function ht(e,t){return e.phase!=="lobby"||e.players.length<2?!1:(mt(e,t),!0)}function yt(e,t){return e.phase!=="between"?!1:e.players.length<2?(e.phase="over",I(e),!0):(mt(e,t),!0)}function bt(e){e.phase="lobby",e.roundNo=0,e.usedPromptIds=[],e.prompt=null,e.category=null,e.used=[],e.usedNames=[],e.turn=null,e.fuseEnd=null,e.last=null,e.result=null;for(let t of e.players)t.score=0,t.lives=Ce,t.alive=!1,t.spectator=!1;I(e)}function fe(e,t){let s=null;if(t==="last")s=pe(e)[0]||null;else{let r=new Map(e.players.map((o,l)=>[o.id,l]));s=pe(e).slice().sort((o,l)=>l.lives-o.lives||l.score-o.score||r.get(o.id)-r.get(l.id))[0]||null}s&&(s.score+=Ee),e.result={winnerId:s?s.id:null,reason:t,round:e.roundNo},e.phase=e.roundNo>=e.settings.rounds?"over":"between",e.turn=null,e.fuseEnd=null,I(e)}function kt(e,t){let s=ye(e,e.turn);if(!s)return fe(e,"last");s.lives-=1;let r=s.lives<=0;if(r&&(s.alive=!1),e.last={type:"pop",by:s.id,eliminated:r,seq:e.seq+1},pe(e).length<=1)return fe(e,"last");e.turn=Ne(e,s.id),e.fuseEnd=t+Pe(e),I(e)}function vt(e,t){let s=$e(e);return e.clock=t,e.phase==="round"&&t>=e.fuseEnd?(kt(e,t),!0):$e(e)!==s?(I(e),!0):!1}function De(e,t,s,r){if(e.clock=r,e.phase!=="round")return{ok:!1,reason:"phase"};if(r>=e.fuseEnd)return kt(e,r),{ok:!1,reason:"popped"};if(e.turn!==t)return{ok:!1,reason:"not_turn"};let o=ne(s,e.prompt.entries);if(!o)return ut(e,t,"unknown");if(e.used.includes(o.id))return ut(e,t,"duplicate");let l=ye(e,t),c=kn[o.tier],f=o.tier===3&&l.lives<bn;return l.score+=c,f&&(l.lives+=1),e.used.push(o.id),e.usedNames.push(o.names[0]),e.last={type:"answer",by:t,name:o.names[0],tier:o.tier,points:c,lifeGained:f,seq:e.seq+1},e.used.length>=e.prompt.entries.length?fe(e,"bank"):(pt(e,r),e.turn=Ne(e,t),I(e)),{ok:!0,points:c,lifeGained:f,tier:o.tier,name:o.names[0]}}function ut(e,t,s){return e.last={type:"reject",by:t,reason:s,seq:e.seq+1},I(e),{ok:!1,reason:s}}function wt(e){let t={seq:e.seq,phase:e.phase,settings:{...e.settings},maxPlayers:me,round:e.roundNo?{no:e.roundNo,total:e.settings.rounds,prompt:e.prompt.text,category:e.category.title}:null,players:e.players.map(s=>({id:s.id,nick:s.nick,avatar:s.avatar,lives:s.lives,score:s.score,alive:s.alive,spectator:s.spectator})),turn:e.turn,used:e.usedNames.slice(),last:e.last,warn:$e(e),result:e.result,ranking:null};if(e.phase==="over"){let s=new Map(e.players.map((r,o)=>[r.id,o]));t.ranking=e.players.slice().sort((r,o)=>o.score-r.score||s.get(r.id)-s.get(o.id)).map(r=>r.id)}return t}function gt(e,t={}){if(e.phase!=="lobby")return!1;let s=e.bank.map(r=>r.id);if(Array.isArray(t.categories)){let r=t.categories.filter(o=>s.includes(o));r.length&&(e.settings.categories=r)}return t.rounds!=null&&(e.settings.rounds=de(t.rounds,1,10,e.settings.rounds)),t.turnMax!=null&&(e.settings.turnMax=de(t.turnMax,15,60,e.settings.turnMax)),I(e),!0}function xt(e,t=Math.random,s=j,r=0){let o=he(e.settings,t,s);if(o.phase=e.phase,o.clock=r,o.seq=e.seq||0,o.players=e.players.map(l=>({...l})),o.roundNo=e.round?e.round.no:0,o.turn=e.turn,o.last=e.last,o.result=e.result,e.round){for(let l of s){let c=l.prompts.find(f=>f.text===e.round.prompt&&l.title===e.round.category);c&&(o.prompt=c,o.category=l,o.usedPromptIds=[c.id])}o.prompt&&(o.usedNames=(e.used||[]).slice(),o.used=o.usedNames.map(l=>ne(l,o.prompt.entries)).filter(Boolean).map(l=>l.id))}return o.phase==="round"&&(o.fuseEnd=r+Pe(o)),o}var Oe="ABCDEFGHJKMNPQRSTUVWXYZ23456789",St=3200,Mn=/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;function An(e=Math.random){let t="";for(let s=0;s<4;s++)t+=Oe[Math.floor(e()*Oe.length)%Oe.length];return t}var Mt=e=>`dh-${e.toLowerCase()}`,Tn=(e,t)=>e.peer<t.peer?-1:e.peer>t.peer?1:0,be=(e,t)=>typeof e=="string"?e.slice(0,t):"",At=e=>new TextEncoder().encode(JSON.stringify(e)).length;function $n(e){if(At(e)<=St)return e;let t={...e,used:e.used.slice(-12)};return At(t)<=St?t:{...t,used:[]}}function Re(e,t){return new Promise(s=>{let r=e();if(r)return s(r);let o=Date.now(),l=setInterval(()=>{let c=e();(c||Date.now()-o>=t)&&(clearInterval(l),s(c||null))},10)})}function Tt(e,t={}){let s=t.now||Date.now,r=t.rng||Math.random,o=t.tickMs??250,l=t.discoverMs??3e3,c=t.betweenMs??6e3,f=new Set,a=null,P=()=>({status:e?a?a.status:"idle":"offline",code:a?a.code:null,me:a?a.me:null,isHost:!!(a&&a.isHost),isPublic:!!(a&&a.isPublic),state:a?a.state:null}),M=()=>{let u=P();for(let d of[...f])d(u)};function B(u,d,k=!1){return{code:u,nroom:d,isPublic:k,status:"connecting",me:null,isHost:!1,game:null,state:null,hadHost:!1,seen:new Map,myN:0,timer:null,unsub:null,lastSeq:-1,lastAdv:"",betweenAt:null}}let G=u=>u.peers().find(d=>d.isMe&&d.sameTab),E=u=>u.filter(d=>d.kind==="viewer"&&d.presence&&d.presence.p);function L(){if(!a.isHost||!a.isPublic)return;let u=a.game,d=u.players.find(y=>y.id===a.me),k={c:a.code,h:d?d.nick:"",n:u.players.length,m:me,s:u.phase},S=JSON.stringify(k);S!==a.lastAdv&&(a.lastAdv=S,e.presence({adv:k}))}function R(){let u=a.game;if(u.seq!==a.lastSeq){a.lastSeq=u.seq;let d=$n({...wt(u),pub:a.isPublic});a.state=d,Promise.resolve(a.nroom.presence({st:d})).catch(()=>{}),L(),M()}else L()}function O(u){let d=a.game,k=s(),S=new Set(u.map(y=>y.peer));for(let y of u)try{d.players.some(T=>T.id===y.peer)||Le(d,{id:y.peer,nick:be(y.presence.p.nick,40),avatar:be(y.presence.p.avatar,8)})}catch{}for(let y of[...d.players])S.has(y.id)||ft(d,y.id,k);for(let y of u)try{let T=y.presence.a;T&&typeof T.n=="number"&&T.n>(a.seen.get(y.peer)||0)&&(a.seen.set(y.peer,T.n),y.peer!==a.me&&De(d,y.peer,be(T.t,60),k))}catch{}R()}function V(){if(!a||!a.isHost)return;let u=a.game,d=s();vt(u,d),u.phase==="between"?a.betweenAt==null?a.betweenAt=d:d-a.betweenAt>=c&&(yt(u,d),a.betweenAt=null):a.betweenAt=null,R()}function h(u,d){a.game=u,a.isHost=!0,a.status="in",a.seen=new Map(d.map(k=>[k.peer,k.presence.a?k.presence.a.n:0])),a.betweenAt=null,a.lastSeq=-1,o>0&&(a.timer=setInterval(V,o)),a.nroom.presence({host:1})}function b(){a.isHost=!1,a.timer&&clearInterval(a.timer),a.timer=null,a.game=null,a.nroom.presence({host:null,st:null}),a.isPublic&&e.presence({adv:null})}function A(){if(!a||!a.nroom)return;let u=a.nroom.peers(),d=u.find(y=>y.isMe&&y.sameTab);d&&(a.me=d.peer);let k=E(u),S=k.filter(y=>y.presence.host===1).sort(Tn);if(a.isHost){if(S.length&&S[0].peer!==a.me){b(),M();return}O(k);return}if(S.length){a.hadHost=!0,a.status="in",S[0].presence.st&&(a.state=S[0].presence.st),M();return}if(a.hadHost&&a.me&&k.length)if(k.map(T=>T.peer).sort()[0]===a.me){a.isPublic=!!(a.state&&a.state.pub);let T=a.state?xt(a.state,r,j,s()):he({},r);h(T,k),O(k)}else a.status="migrating",M()}async function x(){if(!a)return;let u=a;a=null,u.timer&&clearInterval(u.timer),u.unsub&&u.unsub(),u.isHost&&u.isPublic&&await e.presence({adv:null}),await u.nroom.leave()}async function F(){await x(),M()}async function W(u,d,k={}){if(!e)return{ok:!1,reason:"offline"};await x();let S=An(r),y=await e.join(Mt(S));a=B(S,y,!!k.isPublic);let T=a;T.unsub=y.onPeers(A);let Te=await Re(()=>G(y),3e3);if(!Te||a!==T)return{ok:!1,reason:"offline"};T.me=Te.peer;let z=he(u,r);return Le(z,{id:T.me,nick:d.nick,avatar:d.avatar}),await y.presence({p:{nick:d.nick,avatar:d.avatar}}),h(z,[]),R(),{ok:!0,code:S}}async function Y(u,d){if(!e)return{ok:!1,reason:"offline"};let k=String(u||"").trim().toUpperCase();if(!Mn.test(k))return{ok:!1,reason:"bad-code"};await x();let S=await e.join(Mt(k));a=B(k,S);let y=a;return y.unsub=S.onPeers(A),await S.presence({p:{nick:d.nick,avatar:d.avatar}}),!await Re(()=>E(S.peers()).find(z=>z.presence.host===1&&z.presence.st),l)||a!==y?(a===y&&await x(),M(),{ok:!1,reason:"no-room"}):(y.me=(G(S)||{}).peer,A(),await Re(()=>y.state&&y.state.players.some(z=>z.id===y.me),1500)?{ok:!0,code:k}:(a===y&&await x(),M(),{ok:!1,reason:"full"}))}function Yt(u){if(!a||!a.me)return;let d=String(u??"").slice(0,60);a.isHost?(De(a.game,a.me,d,s()),R()):(a.myN+=1,a.nroom.presence({a:{n:a.myN,t:d}}))}let Ae=u=>{if(!a||!a.isHost)return!1;let d=u(a.game,s());return R(),d!==!1};function Je(){if(!e)return[];let u=new Map;for(let d of e.peers()){let k=d.presence&&d.presence.adv;if(k&&typeof k.c=="string"&&/^[A-Z0-9]{4}$/.test(k.c)&&!u.has(k.c)){let S=(y,T)=>Number.isFinite(y)?Math.max(0,Math.min(99,Math.round(y))):T;u.set(k.c,{code:k.c,host:be(k.h,40),count:S(k.n,0),max:S(k.m,10),phase:k.s==="lobby"?"lobby":"round"})}}return[...u.values()]}return{getView:P,onState(u){return f.add(u),()=>f.delete(u)},onPublic(u){return e?e.onPeers(()=>u(Je())):()=>{}},listPublic:Je,createRoom:W,joinRoom:Y,leave:F,sendAnswer:Yt,startGame:()=>Ae((u,d)=>ht(u,d)),setSettings:u=>Ae(d=>gt(d,u)),rematch:()=>Ae(u=>{if(u.phase==="over")bt(u);else return!1}),pump:V}}var C=null,Z=!1;try{Z=localStorage.getItem("dh-muted")==="1"}catch{}var se=()=>Z;function $t(e){Z=!!e;try{localStorage.setItem("dh-muted",Z?"1":"0")}catch{}}function J(){try{C||(C=new(window.AudioContext||window.webkitAudioContext)),C.state==="suspended"&&C.resume()}catch{}}function H(e,t,s,{type:r="sine",gain:o=.12,slide:l=0}={}){if(Z||!C)return;let c=C.currentTime+t,f=C.createOscillator(),a=C.createGain();f.type=r,f.frequency.setValueAtTime(e,c),l&&f.frequency.exponentialRampToValueAtTime(Math.max(30,e+l),c+s),a.gain.setValueAtTime(1e-4,c),a.gain.exponentialRampToValueAtTime(o,c+.015),a.gain.exponentialRampToValueAtTime(1e-4,c+s),f.connect(a).connect(C.destination),f.start(c),f.stop(c+s+.03)}function Cn(e,t,s){if(Z||!C)return;let r=C.currentTime+e,o=Math.floor(C.sampleRate*t),l=C.createBuffer(1,o,C.sampleRate),c=l.getChannelData(0);for(let M=0;M<o;M++)c[M]=(Math.random()*2-1)*(1-M/o);let f=C.createBufferSource(),a=C.createBiquadFilter(),P=C.createGain();a.type="lowpass",a.frequency.value=900,P.gain.value=s,f.buffer=l,f.connect(a).connect(P).connect(C.destination),f.start(r)}var $={correct(){H(523,0,.12,{type:"triangle"}),H(784,.1,.22,{type:"triangle"})},rare(){[523,659,784,1046].forEach((e,t)=>H(e,t*.09,t===3?.3:.1,{type:"triangle"}))},wrong(){H(190,0,.24,{type:"sawtooth",gain:.08,slide:-70})},pass(){H(330,0,.08,{type:"square",gain:.045})},turn(){H(660,0,.09,{type:"triangle",gain:.09}),H(880,.09,.12,{type:"triangle",gain:.09})},tick(){H(1250,0,.05,{type:"square",gain:.05})},pop(){Cn(0,.4,.3),H(120,0,.45,{type:"sawtooth",gain:.14,slide:-80})},win(){[523,659,784,1046,1318].forEach((e,t)=>H(e,t*.11,.26,{type:"triangle"}))},join(){H(740,0,.07,{gain:.07})}};var En=7,Ie=25,Pn={1:10,2:20,3:35},ke=e=>String(e).padStart(2,"0"),ve=(e=new Date)=>`${e.getFullYear()}-${ke(e.getMonth()+1)}-${ke(e.getDate())}`;function Nn(e){let t=2166136261;for(let s=0;s<e.length;s++)t^=e.charCodeAt(s),t=Math.imul(t,16777619);return t>>>0}function Ln(e){return()=>{e=e+1831565813>>>0;let t=e;return t=Math.imul(t^t>>>15,t|1),t^=t+Math.imul(t^t>>>7,t|61),((t^t>>>14)>>>0)/4294967296}}function je(e,t){let s=e.slice();for(let r=s.length-1;r>0;r--){let o=Math.floor(t()*(r+1));[s[r],s[o]]=[s[o],s[r]]}return s}function Ct(e,t=j){let s=Ln(Nn(`dheeban:${e}`)),r=[],o=[];for(let l of je(t,s)){let c=je(l.prompts,s);c.length&&r.push(c[0]),o.push(...c.slice(1))}return[...r,...je(o,s)].slice(0,En)}function Et(e,t,s){if(!String(s??"").trim())return{ok:!1,reason:"empty"};let r=ne(s,e.entries);return r?t.has(r.id)?{ok:!1,reason:"duplicate"}:(t.add(r.id),{ok:!0,points:Pn[r.tier],tier:r.tier,name:r.names[0]}):{ok:!1,reason:"unknown"}}function Pt(e,t){if(!e||!e.last)return 1;if(e.last===t)return e.count;let[s,r,o]=t.split("-").map(Number),l=new Date(Date.UTC(s,r-1,o-1)),c=`${l.getUTCFullYear()}-${ke(l.getUTCMonth()+1)}-${ke(l.getUTCDate())}`;return e.last===c?e.count+1:1}var v=e=>Number(e).toLocaleString("ar-EG"),i={name:"ذيبان",tagline:"مرّر الذئب قبل أن يعوي",nickLabel:"اسمك المستعار",nickPh:"اكتب اسمك",avatarLabel:"اختر شخصيتك",createPrivate:"غرفة خاصة",createPublic:"غرفة عامة",joinTitle:"الانضمام إلى غرفة",codeLabel:"رمز الغرفة",join:"انضم",publicTitle:"الغرف العامة",publicEmpty:"لا توجد غرف عامة الآن. أنشئ غرفة وادعُ أصدقاءك.",waiting:"في الانتظار",playing:"اللعبة جارية",players:(e,t)=>`${v(e)} من ${v(t)} لاعبين`,connecting:"جارٍ الاتصال بخدمة الغرف…",offline:"تعذّر الاتصال بخدمة الغرف. أعد تحميل الصفحة. وإذا كنت داخل Claude فتأكد أنك مسجّل الدخول.",migrating:"المضيف غادر. جارٍ اختيار مضيف جديد…",inviteInfo:"وصلتك دعوة إلى غرفة. اكتب اسمك ثم اضغط «انضم».",errors:{needNick:"اكتب اسمك أولاً.","bad-code":"رمز الغرفة أربعة أحرف أو أرقام.","no-room":"لا توجد غرفة بهذا الرمز.",full:"الغرفة ممتلئة.",offline:"تعذّر الاتصال بخدمة الغرف.",generic:"تعذّر تنفيذ الطلب. حاول مرة أخرى."},livesWord:"الأرواح",daily:"التحدي اليومي",dailyShort:"سبعة أسئلة عامة جديدة كل يوم. العب وحدك الآن.",dailyDesc:"سبعة أسئلة عامة جديدة كل يوم، ونفسها لكل اللاعبين.",dailyRules:["لكل سؤال ٢٥ ثانية. اذكر أكثر عدد ممكن من الإجابات.","الإجابة الشائعة ١٠ نقاط، والمتوسطة ٢٠، والنادرة ٣٥.","لا تكرر إجابة قلتها في نفس السؤال."],dailyStart:"ابدأ التحدي",dailyView:"عرض النتيجة",dailyDone:"نتيجة اليوم",qOf:(e,t)=>`السؤال ${v(e)} من ${v(t)}`,nextQ:"السؤال التالي",finishQ:"أنهِ التحدي",secondsWord:"ثانية",answeredTitle:"إجاباتك",noneYet:"لم تجب بعد.",yourScore:"نقاطك",back:"رجوع",total:"المجموع",streak:e=>`${v(e)} أيام متتالية`,best:"أفضل نتيجة",noAnswers:"بدون إجابات",shareResult:"نسخ النتيجة",practice:"تدريب بأسئلة عشوائية",practiceLabel:"وضع التدريب",toHome:"الرئيسية",timeUp:"انتهى الوقت",shareText:(e,t,s)=>`🐺 ذيبان، التحدي اليومي
+`,F=[{id:"food",title:"الأكل والمشروبات",prompts:[S("food-dishes","اذكر أكلة من أي مطبخ في العالم",wa,jt),S("food-sweets","اذكر حلى أو حلوى",Ma,zt),S("food-drinks","اذكر مشروباً",Aa,Wt),S("food-fruits","اذكر فاكهة أو خضار",Ca)]},{id:"animals",title:"الحيوانات",prompts:[S("animals-mammals","اذكر حيواناً (ثديياً)",va,Jt),S("animals-birds","اذكر طائراً",qt,Ta),S("animals-reptiles","اذكر زاحفاً أو حشرة أو برمائياً",Vt,Pa),S("animals-sea","اذكر كائناً بحرياً",Ut,xa)]},{id:"geo",title:"الجغرافيا",prompts:[S("geo-countries","اذكر دولة من دول العالم",ia,Ka),S("geo-capitals","اذكر عاصمة دولة",la,Ia),S("geo-nature","اذكر نهراً أو بحراً أو محيطاً أو جبلاً أو صحراء",ca),S("geo-cities","اذكر مدينة في العالم",ua,Yt),S("geo-landmarks","اذكر معلماً سياحياً أو أثرياً في العالم",Ba,Zt)]},{id:"culture",title:"ثقافة عامة",prompts:[S("culture-people","اذكر شخصية مشهورة: عالم أو مخترع أو أديب أو قائد تاريخي",La,_t),S("culture-items","اذكر شيئاً تجده في البيت",Da,Qt),S("culture-jobs","اذكر مهنة أو وظيفة",Ea),S("culture-body","اذكر عضواً أو جزءاً من جسم الإنسان",Ha),S("culture-languages","اذكر لغة",Ga),S("culture-instruments","اذكر آلة موسيقية",Ra)]},{id:"general",title:"رياضة وتقنية وماركات",prompts:[S("gen-sports","اذكر رياضة",Na),S("gen-football","اذكر لاعب كرة قدم مشهوراً",da),S("gen-clubs","اذكر نادياً أو منتخباً في كرة القدم",pa),S("gen-cars","اذكر ماركة سيارات",ma),S("gen-brands","اذكر ماركة أو علامة تجارية مشهورة (غير السيارات)",Fa),S("gen-tech","اذكر تطبيقاً أو شركة أو لعبة إلكترونية",ha),S("gen-science","اذكر كوكباً أو عنصراً كيميائياً",fa)]},{id:"world",title:"أفلام ومسلسلات عالمية",prompts:[S("world-films","اذكر فيلماً أجنبياً مشهوراً",ba),S("world-series","اذكر مسلسلاً أجنبياً",ga),S("world-turkish","اذكر مسلسلاً تركياً أو كورياً",ya),S("world-cartoons","اذكر شخصية كرتونية أو أنمي",ka),S("world-actors","اذكر ممثلاً أو ممثلة عالمية",Sa)]},{id:"movies",title:"أفلام ومسلسلات عربية",prompts:[S("movies-series","اذكر مسلسلاً عربياً",It),S("movies-films","اذكر فيلماً عربياً",$t),S("movies-actors","اذكر ممثلاً أو ممثلة عربية",Ot)]}];var ye=10,oe=3,Xt=5,re=10,se=90,en={1:10,2:20,3:35},Re=50,an=5e3,tn=8e3,fe=(e,a,n,o)=>Number.isFinite(+e)?Math.min(n,Math.max(a,Math.round(+e))):o;function nn(e){let a=(typeof e=="string"?e:"").replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff]/g,"").replace(/\s+/g," ").trim();return Array.from(a).slice(0,16).join("")||"لاعب"}function ke(e={},a=Math.random,n=F){let o=n.map(l=>l.id),r=(e.categories||[]).filter(l=>o.includes(l));return{settings:{categories:r.length?r:o,rounds:fe(e.rounds,1,10,3),turnMax:fe(e.turnMax,re,se,30)},rng:a,bank:n,phase:"lobby",players:[],seq:0,clock:0,roundNo:0,prompt:null,category:null,used:[],usedNames:[],usedPromptIds:[],promptNo:0,swapped:0,failed:{},turn:null,fuseEnd:null,last:null,result:null}}var K=e=>{e.seq++},Se=(e,a)=>e.players.find(n=>n.id===a),be=e=>e.players.filter(a=>a.alive),ja=e=>Math.round(e.settings.turnMax/3),on=e=>Math.min(tn,ja(e)*1e3);function He(e){let a=ja(e),n=e.settings.turnMax;return(a+Math.floor(e.rng()*(n-a+1)))*1e3}function Ne(e){if(e.phase!=="round"||e.fuseEnd==null)return!1;let a=e.fuseEnd-e.clock;return a>0&&a<=an}function Ge(e,a){let n=e.players,o=n.findIndex(r=>r.id===a);for(let r=1;r<=n.length;r++){let l=n[(o+r+n.length)%n.length];if(l.alive&&l.id!==a)return l.id}return null}function za(e,a){let n=Math.max(e.fuseEnd-a,on(e));e.fuseEnd=a+n}function Fe(e,{id:a,nick:n,avatar:o}){return Se(e,a)||e.players.length>=ye?!1:(e.players.push({id:a,nick:nn(n),avatar:(typeof o=="string"&&o.trim()?o:"🐺").slice(0,8),lives:oe,score:0,alive:!1,spectator:e.phase!=="lobby"}),K(e),!0)}function Wa(e,a,n=e.clock){let o=Se(e,a);if(!o)return;e.clock=Math.max(e.clock,n);let r=e.phase==="round"&&e.turn===a,l=r?Ge(e,a):null;if(o.alive=!1,e.players.splice(e.players.indexOf(o),1),K(e),e.phase==="between"&&e.players.length<2){e.phase="over",K(e);return}if(e.phase!=="round")return;if(be(e).length<=1)return ge(e,"last");r&&(Ke(e,l),za(e,e.clock))}function Ja(e){let a=e.bank.filter(c=>e.settings.categories.includes(c.id)).flatMap(c=>c.prompts.map(u=>({p:u,c}))),n=e.prompt?e.prompt.id:null,o=a.filter(({p:c})=>!e.usedPromptIds.includes(c.id)&&c.id!==n);o.length||(e.usedPromptIds=[],o=a.filter(({p:c})=>c.id!==n)),o.length||(o=a);let{p:r,c:l}=o[Math.floor(e.rng()*o.length)%o.length];e.usedPromptIds.push(r.id),e.prompt=r,e.category=l,e.promptNo++,e.used=[],e.usedNames=[],e.failed={}}function Ke(e,a){e.turn=a,a&&e.prompt&&e.failed[a]===e.prompt.id&&(Ja(e),e.swapped=e.promptNo)}function qa(e,a){e.roundNo++,e.clock=a,Ja(e),e.swapped=0;for(let n of e.players)n.spectator=!1,n.alive=!0,n.lives=oe;e.result=null,e.last=null,e.phase="round",e.turn=e.players[(e.roundNo-1)%e.players.length].id,e.fuseEnd=a+He(e),K(e)}function Va(e,a){return e.phase!=="lobby"||e.players.length<2?!1:(qa(e,a),!0)}function Ua(e,a){return e.phase!=="between"?!1:e.players.length<2?(e.phase="over",K(e),!0):(qa(e,a),!0)}function Ya(e){e.phase="lobby",e.roundNo=0,e.usedPromptIds=[],e.failed={},e.prompt=null,e.category=null,e.used=[],e.usedNames=[],e.turn=null,e.fuseEnd=null,e.last=null,e.result=null;for(let a of e.players)a.score=0,a.lives=oe,a.alive=!1,a.spectator=!1;K(e)}function ge(e,a){let n=null;if(a==="last")n=be(e)[0]||null;else{let o=new Map(e.players.map((r,l)=>[r.id,l]));n=be(e).slice().sort((r,l)=>l.lives-r.lives||l.score-r.score||o.get(r.id)-o.get(l.id))[0]||null}n&&(n.score+=Re),e.result={winnerId:n?n.id:null,reason:a,round:e.roundNo},e.phase=e.roundNo>=e.settings.rounds?"over":"between",e.turn=null,e.fuseEnd=null,K(e)}function Za(e,a){let n=Se(e,e.turn);if(!n)return ge(e,"last");n.lives-=1;let o=n.lives<=0;if(o&&(n.alive=!1),e.last={type:"pop",by:n.id,eliminated:o,seq:e.seq+1},be(e).length<=1)return ge(e,"last");!o&&e.prompt&&(e.failed[n.id]=e.prompt.id),Ke(e,Ge(e,n.id)),e.fuseEnd=a+He(e),K(e)}function _a(e,a){let n=Ne(e);return e.clock=a,e.phase==="round"&&a>=e.fuseEnd?(Za(e,a),!0):Ne(e)!==n?(K(e),!0):!1}function Ie(e,a,n,o){if(e.clock=o,e.phase!=="round")return{ok:!1,reason:"phase"};if(o>=e.fuseEnd)return Za(e,o),{ok:!1,reason:"popped"};if(e.turn!==a)return{ok:!1,reason:"not_turn"};let r=ne(n,e.prompt.entries,e.used);if(!r)return Oa(e,a,"unknown");if(e.used.includes(r.id))return Oa(e,a,"duplicate");let l=Se(e,a),c=en[r.tier],u=r.tier===3&&l.lives<Xt;return l.score+=c,u&&(l.lives+=1),e.used.push(r.id),e.usedNames.push(r.names[0]),e.last={type:"answer",by:a,name:r.names[0],tier:r.tier,points:c,lifeGained:u,seq:e.seq+1},e.used.length>=e.prompt.entries.length?ge(e,"bank"):(za(e,o),Ke(e,Ge(e,a)),K(e)),{ok:!0,points:c,lifeGained:u,tier:r.tier,name:r.names[0]}}function Oa(e,a,n){return e.last={type:"reject",by:a,reason:n,seq:e.seq+1},K(e),{ok:!1,reason:n}}function Qa(e){let a={seq:e.seq,phase:e.phase,settings:{...e.settings},maxPlayers:ye,round:e.roundNo?{no:e.roundNo,total:e.settings.rounds,prompt:e.prompt.text,category:e.category.title,pno:e.promptNo,swapped:e.swapped||0}:null,players:e.players.map(n=>({id:n.id,nick:n.nick,avatar:n.avatar,lives:n.lives,score:n.score,alive:n.alive,spectator:n.spectator})),turn:e.turn,used:e.usedNames.slice(),last:e.last,warn:Ne(e),result:e.result,ranking:null};if(e.phase==="over"){let n=new Map(e.players.map((o,r)=>[o.id,r]));a.ranking=e.players.slice().sort((o,r)=>r.score-o.score||n.get(o.id)-n.get(r.id)).map(o=>o.id)}return a}function Xa(e,a={}){if(e.phase!=="lobby")return!1;let n=e.bank.map(o=>o.id);if(Array.isArray(a.categories)){let o=a.categories.filter(r=>n.includes(r));o.length&&(e.settings.categories=o)}return a.rounds!=null&&(e.settings.rounds=fe(a.rounds,1,10,e.settings.rounds)),a.turnMax!=null&&(e.settings.turnMax=fe(a.turnMax,re,se,e.settings.turnMax)),K(e),!0}function et(e,a=Math.random,n=F,o=0){let r=ke(e.settings,a,n);if(r.phase=e.phase,r.clock=o,r.seq=e.seq||0,r.players=e.players.map(l=>({...l})),r.roundNo=e.round?e.round.no:0,r.turn=e.turn,r.last=e.last,r.result=e.result,e.round){for(let l of n){let c=l.prompts.find(u=>u.text===e.round.prompt&&l.title===e.round.category);c&&(r.prompt=c,r.category=l,r.usedPromptIds=[c.id],r.promptNo=e.round.pno||0,r.swapped=e.round.swapped||0)}r.prompt&&(r.usedNames=(e.used||[]).slice(),r.used=r.usedNames.map(l=>ne(l,r.prompt.entries)).filter(Boolean).map(l=>l.id))}return r.phase==="round"&&(r.fuseEnd=o+He(r)),r}var $e="ABCDEFGHJKMNPQRSTUVWXYZ23456789",at=3200,rn=/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;function sn(e=Math.random){let a="";for(let n=0;n<4;n++)a+=$e[Math.floor(e()*$e.length)%$e.length];return a}var tt=e=>`dh-${e.toLowerCase()}`,ln=(e,a)=>e.peer<a.peer?-1:e.peer>a.peer?1:0,we=(e,a)=>typeof e=="string"?e.slice(0,a):"",nt=e=>new TextEncoder().encode(JSON.stringify(e)).length;function cn(e){if(nt(e)<=at)return e;let a={...e,used:e.used.slice(-12)};return nt(a)<=at?a:{...a,used:[]}}function Oe(e,a){return new Promise(n=>{let o=e();if(o)return n(o);let r=Date.now(),l=setInterval(()=>{let c=e();(c||Date.now()-r>=a)&&(clearInterval(l),n(c||null))},10)})}function ot(e,a={}){let n=a.now||Date.now,o=a.rng||Math.random,r=a.tickMs??250,l=a.discoverMs??3e3,c=a.betweenMs??6e3,u=new Set,i=null,k=()=>({status:e?i?i.status:"idle":"offline",code:i?i.code:null,me:i?i.me:null,isHost:!!(i&&i.isHost),isPublic:!!(i&&i.isPublic),state:i?i.state:null}),M=()=>{let d=k();for(let p of[...u])p(d)};function T(d,p,y=!1){return{code:d,nroom:p,isPublic:y,status:"connecting",me:null,isHost:!1,game:null,state:null,hadHost:!1,seen:new Map,myN:0,timer:null,unsub:null,lastSeq:-1,lastAdv:"",betweenAt:null}}let H=d=>d.peers().find(p=>p.isMe&&p.sameTab),C=d=>d.filter(p=>p.kind==="viewer"&&p.presence&&p.presence.p);function v(){if(!i.isHost||!i.isPublic)return;let d=i.game,p=d.players.find(b=>b.id===i.me),y={c:i.code,h:p?p.nick:"",n:d.players.length,m:ye,s:d.phase},x=JSON.stringify(y);x!==i.lastAdv&&(i.lastAdv=x,e.presence({adv:y}))}function E(){let d=i.game;if(d.seq!==i.lastSeq){i.lastSeq=d.seq;let p=cn({...Qa(d),pub:i.isPublic});i.state=p,Promise.resolve(i.nroom.presence({st:p})).catch(()=>{}),v(),M()}else v()}function j(d){let p=i.game,y=n(),x=new Set(d.map(b=>b.peer));for(let b of d)try{p.players.some(L=>L.id===b.peer)||Fe(p,{id:b.peer,nick:we(b.presence.p.nick,40),avatar:we(b.presence.p.avatar,8)})}catch{}for(let b of[...p.players])x.has(b.id)||Wa(p,b.id,y);for(let b of d)try{let L=b.presence.a;L&&typeof L.n=="number"&&L.n>(i.seen.get(b.peer)||0)&&(i.seen.set(b.peer,L.n),b.peer!==i.me&&Ie(p,b.peer,we(L.t,60),y))}catch{}E()}function z(){if(!i||!i.isHost)return;let d=i.game,p=n();_a(d,p),d.phase==="between"?i.betweenAt==null?i.betweenAt=p:p-i.betweenAt>=c&&(Ua(d,p),i.betweenAt=null):i.betweenAt=null,E()}function f(d,p){i.game=d,i.isHost=!0,i.status="in",i.seen=new Map(p.map(y=>[y.peer,y.presence.a?y.presence.a.n:0])),i.betweenAt=null,i.lastSeq=-1,r>0&&(i.timer=setInterval(z,r)),i.nroom.presence({host:1})}function g(){i.isHost=!1,i.timer&&clearInterval(i.timer),i.timer=null,i.game=null,i.nroom.presence({host:null,st:null}),i.isPublic&&e.presence({adv:null})}function B(){if(!i||!i.nroom)return;let d=i.nroom.peers(),p=d.find(b=>b.isMe&&b.sameTab);p&&(i.me=p.peer);let y=C(d),x=y.filter(b=>b.presence.host===1).sort(ln);if(i.isHost){if(x.length&&x[0].peer!==i.me){g(),M();return}j(y);return}if(x.length){i.hadHost=!0,i.status="in",x[0].presence.st&&(i.state=x[0].presence.st),M();return}if(i.hadHost&&i.me&&y.length)if(y.map(L=>L.peer).sort()[0]===i.me){i.isPublic=!!(i.state&&i.state.pub);let L=i.state?et(i.state,o,F,n()):ke({},o);f(L,y),j(y)}else i.status="migrating",M()}async function P(){if(!i)return;let d=i;i=null,d.timer&&clearInterval(d.timer),d.unsub&&d.unsub(),d.isHost&&d.isPublic&&await e.presence({adv:null}),await d.nroom.leave()}async function I(){await P(),M()}async function W(d,p,y={}){if(!e)return{ok:!1,reason:"offline"};await P();let x=sn(o),b=await e.join(tt(x));i=T(x,b,!!y.isPublic);let L=i;L.unsub=b.onPeers(B);let De=await Oe(()=>H(b),3e3);if(!De||i!==L)return{ok:!1,reason:"offline"};L.me=De.peer;let Y=ke(d,o);return Fe(Y,{id:L.me,nick:p.nick,avatar:p.avatar}),await b.presence({p:{nick:p.nick,avatar:p.avatar}}),f(Y,[]),E(),{ok:!0,code:x}}async function U(d,p){if(!e)return{ok:!1,reason:"offline"};let y=String(d||"").trim().toUpperCase();if(!rn.test(y))return{ok:!1,reason:"bad-code"};await P();let x=await e.join(tt(y));i=T(y,x);let b=i;return b.unsub=x.onPeers(B),await x.presence({p:{nick:p.nick,avatar:p.avatar}}),!await Oe(()=>C(x.peers()).find(Y=>Y.presence.host===1&&Y.presence.st),l)||i!==b?(i===b&&await P(),M(),{ok:!1,reason:"no-room"}):(b.me=(H(x)||{}).peer,B(),await Oe(()=>b.state&&b.state.players.some(Y=>Y.id===b.me),1500)?{ok:!0,code:y}:(i===b&&await P(),M(),{ok:!1,reason:"full"}))}function xt(d){if(!i||!i.me)return;let p=String(d??"").slice(0,60);i.isHost?(Ie(i.game,i.me,p,n()),E()):(i.myN+=1,i.nroom.presence({a:{n:i.myN,t:p}}))}let Le=d=>{if(!i||!i.isHost)return!1;let p=d(i.game,n());return E(),p!==!1};function Xe(){if(!e)return[];let d=new Map;for(let p of e.peers()){let y=p.presence&&p.presence.adv;if(y&&typeof y.c=="string"&&/^[A-Z0-9]{4}$/.test(y.c)&&!d.has(y.c)){let x=(b,L)=>Number.isFinite(b)?Math.max(0,Math.min(99,Math.round(b))):L;d.set(y.c,{code:y.c,host:we(y.h,40),count:x(y.n,0),max:x(y.m,10),phase:y.s==="lobby"?"lobby":"round"})}}return[...d.values()]}return{getView:k,onState(d){return u.add(d),()=>u.delete(d)},onPublic(d){return e?e.onPeers(()=>d(Xe())):()=>{}},listPublic:Xe,createRoom:W,joinRoom:U,leave:I,sendAnswer:xt,startGame:()=>Le((d,p)=>Va(d,p)),setSettings:d=>Le(p=>Xa(p,d)),rematch:()=>Le(d=>{if(d.phase==="over")Ya(d);else return!1}),pump:z}}var N=null,ee=!1;try{ee=localStorage.getItem("dh-muted")==="1"}catch{}var ie=()=>ee;function rt(e){ee=!!e;try{localStorage.setItem("dh-muted",ee?"1":"0")}catch{}}function V(){try{N||(N=new(window.AudioContext||window.webkitAudioContext)),N.state==="suspended"&&N.resume()}catch{}}function $(e,a,n,{type:o="sine",gain:r=.12,slide:l=0}={}){if(ee||!N)return;let c=N.currentTime+a,u=N.createOscillator(),i=N.createGain();u.type=o,u.frequency.setValueAtTime(e,c),l&&u.frequency.exponentialRampToValueAtTime(Math.max(30,e+l),c+n),i.gain.setValueAtTime(1e-4,c),i.gain.exponentialRampToValueAtTime(r,c+.015),i.gain.exponentialRampToValueAtTime(1e-4,c+n),u.connect(i).connect(N.destination),u.start(c),u.stop(c+n+.03)}function un(e,a,n){if(ee||!N)return;let o=N.currentTime+e,r=Math.floor(N.sampleRate*a),l=N.createBuffer(1,r,N.sampleRate),c=l.getChannelData(0);for(let M=0;M<r;M++)c[M]=(Math.random()*2-1)*(1-M/r);let u=N.createBufferSource(),i=N.createBiquadFilter(),k=N.createGain();i.type="lowpass",i.frequency.value=900,k.gain.value=n,u.buffer=l,u.connect(i).connect(k).connect(N.destination),u.start(o)}var D={correct(){$(523,0,.12,{type:"triangle"}),$(784,.1,.22,{type:"triangle"})},rare(){[523,659,784,1046].forEach((e,a)=>$(e,a*.09,a===3?.3:.1,{type:"triangle"}))},wrong(){$(190,0,.24,{type:"sawtooth",gain:.08,slide:-70})},pass(){$(330,0,.08,{type:"square",gain:.045})},turn(){$(660,0,.09,{type:"triangle",gain:.09}),$(880,.09,.12,{type:"triangle",gain:.09})},tick(){$(1250,0,.05,{type:"square",gain:.05})},pop(){un(0,.4,.3),$(120,0,.45,{type:"sawtooth",gain:.14,slide:-80})},win(){[523,659,784,1046,1318].forEach((e,a)=>$(e,a*.11,.26,{type:"triangle"}))},join(){$(740,0,.07,{gain:.07})}};var dn=7,ze=25,pn={1:10,2:20,3:35},Me=e=>String(e).padStart(2,"0"),Ae=(e=new Date)=>`${e.getFullYear()}-${Me(e.getMonth()+1)}-${Me(e.getDate())}`;function mn(e){let a=2166136261;for(let n=0;n<e.length;n++)a^=e.charCodeAt(n),a=Math.imul(a,16777619);return a>>>0}function hn(e){return()=>{e=e+1831565813>>>0;let a=e;return a=Math.imul(a^a>>>15,a|1),a^=a+Math.imul(a^a>>>7,a|61),((a^a>>>14)>>>0)/4294967296}}function je(e,a){let n=e.slice();for(let o=n.length-1;o>0;o--){let r=Math.floor(a()*(o+1));[n[o],n[r]]=[n[r],n[o]]}return n}function st(e,a=F){let n=hn(mn(`dheeban:${e}`)),o=[],r=[];for(let l of je(a,n)){let c=je(l.prompts,n);c.length&&o.push(c[0]),r.push(...c.slice(1))}return[...o,...je(r,n)].slice(0,dn)}function it(e,a,n){if(!String(n??"").trim())return{ok:!1,reason:"empty"};let o=ne(n,e.entries,a);return o?a.has(o.id)?{ok:!1,reason:"duplicate"}:(a.add(o.id),{ok:!0,points:pn[o.tier],tier:o.tier,name:o.names[0]}):{ok:!1,reason:"unknown"}}function lt(e,a){if(!e||!e.last)return 1;if(e.last===a)return e.count;let[n,o,r]=a.split("-").map(Number),l=new Date(Date.UTC(n,o-1,r-1)),c=`${l.getUTCFullYear()}-${Me(l.getUTCMonth()+1)}-${Me(l.getUTCDate())}`;return e.last===c?e.count+1:1}var A=e=>Number(e).toLocaleString("ar-EG"),s={name:"ذيبان",tagline:"مرّر الذئب قبل أن يعوي",nickLabel:"اسمك المستعار",nickPh:"اكتب اسمك",avatarLabel:"اختر شخصيتك",createPrivate:"غرفة خاصة",createPublic:"غرفة عامة",joinTitle:"الانضمام إلى غرفة",codeLabel:"رمز الغرفة",join:"انضم",publicTitle:"الغرف العامة",publicEmpty:"لا توجد غرف عامة الآن. أنشئ غرفة وادعُ أصدقاءك.",waiting:"في الانتظار",playing:"اللعبة جارية",players:(e,a)=>`${A(e)} من ${A(a)} لاعبين`,connecting:"جارٍ الاتصال بخدمة الغرف…",offline:"تعذّر الاتصال بخدمة الغرف. أعد تحميل الصفحة. وإذا كنت داخل Claude فتأكد أنك مسجّل الدخول.",migrating:"المضيف غادر. جارٍ اختيار مضيف جديد…",inviteInfo:"وصلتك دعوة إلى غرفة. اكتب اسمك ثم اضغط «انضم».",errors:{needNick:"اكتب اسمك أولاً.","bad-code":"رمز الغرفة أربعة أحرف أو أرقام.","no-room":"لا توجد غرفة بهذا الرمز.",full:"الغرفة ممتلئة.",offline:"تعذّر الاتصال بخدمة الغرف.",generic:"تعذّر تنفيذ الطلب. حاول مرة أخرى."},livesWord:"الأرواح",daily:"التحدي اليومي",dailyShort:"سبعة أسئلة عامة جديدة كل يوم. العب وحدك الآن.",dailyDesc:"سبعة أسئلة عامة جديدة كل يوم، ونفسها لكل اللاعبين.",dailyRules:["لكل سؤال ٢٥ ثانية. اذكر أكثر عدد ممكن من الإجابات، بالعربي أو بالإنجليزي.","الإجابة الشائعة ١٠ نقاط، والمتوسطة ٢٠، والنادرة ٣٥.","لا تكرر إجابة قلتها في نفس السؤال."],dailyStart:"ابدأ التحدي",dailyView:"عرض النتيجة",dailyDone:"نتيجة اليوم",qOf:(e,a)=>`السؤال ${A(e)} من ${A(a)}`,nextQ:"السؤال التالي",finishQ:"أنهِ التحدي",secondsWord:"ثانية",answeredTitle:"إجاباتك",noneYet:"لم تجب بعد.",yourScore:"نقاطك",back:"رجوع",total:"المجموع",streak:e=>`${A(e)} أيام متتالية`,best:"أفضل نتيجة",noAnswers:"بدون إجابات",shareResult:"نسخ النتيجة",practice:"تدريب بأسئلة عشوائية",practiceLabel:"وضع التدريب",toHome:"الرئيسية",timeUp:"انتهى الوقت",shareText:(e,a,n)=>`🐺 ذيبان، التحدي اليومي
 ${e}
-${v(t)} نقطة
-${s}`,rare2:"إجابة نادرة!",soundOn:"الصوت مفعّل",soundOff:"الصوت مكتوم",leave:"مغادرة",roomCode:"رمز الغرفة",copyCode:"نسخ الرمز",copyLink:"نسخ رابط الدعوة",copied:"تم النسخ",copyFail:"تعذّر النسخ تلقائياً. حدّد الرابط وانسخه يدوياً.",inviteLink:"رابط الدعوة",lobbyPlayers:"اللاعبون",settings:"إعدادات اللعبة",categories:"الفئات",rounds:"عدد الجولات",speed:"سرعة اللعب",start:"ابدأ اللعبة",need2:"تحتاج لاعبَين على الأقل لبدء اللعبة.",hostWaits:"بانتظار المضيف ليبدأ اللعبة.",host:"المضيف",you:"أنت",spectatorTag:"متفرج",outTag:"خرج",roundOf:(e,t)=>`الجولة ${v(e)} من ${v(t)}`,yourTurn:"دورك! اذكر إجابتك",turnOf:e=>`دور ${e}`,spectator:"أنت متفرج. ستنضم في الجولة القادمة.",answerPh:"اكتب إجابتك هنا",answerLabel:"إجابتك",send:"إرسال",usedTitle:"قيلت سابقاً",usedEmpty:"لم يُذكر شيء بعد.",warn:"الذئب يوشك أن يعوي!",ok:(e,t)=>`${e} +${v(t)}`,rare:"إجابة نادرة! حياة إضافية",unknown:"هذه الإجابة ليست في القائمة.",duplicate:"قيلت من قبل.",popped:e=>`عوى الذئب على ${e}!`,eliminated:e=>`خرج ${e} من الجولة.`,roundWinner:e=>`فاز بالجولة ${e}`,noWinner:"انتهت الجولة بلا فائز",bonus:e=>`+${v(e)} نقطة للفائز`,nextSoon:"الجولة القادمة بعد لحظات…",over:"انتهت اللعبة",champion:"البطل",points:"نقطة",rematch:"إعادة اللعب",hostRematch:"بانتظار المضيف لإعادة اللعب.",speeds:{20:"سريع",30:"عادي",45:"مريح"},less:"أقل",more:"أكثر"},It=[["🐺","ذئب"],["🦅","صقر"],["🐪","جمل"],["🦌","مها"],["🐎","خيل أصيلة"],["🦊","فنك"],["🦉","بومة"],["🌙","هلال"],["☕","دلّة"],["🌴","نخلة"],["🦂","عقرب"],["🏜️","صحراء"]],Dn=[20,30,45];function n(e,t,...s){let r=document.createElement(e);for(let[o,l]of Object.entries(t||{}))l==null||l===!1||(o==="class"?r.className=l:o.startsWith("on")?r.addEventListener(o.slice(2),l):r.setAttribute(o,l===!0?"":String(l)));for(let o of s.flat())o==null||o===!1||r.append(o.nodeType?o:document.createTextNode(String(o)));return r}var Nt="http://www.w3.org/2000/svg";function Se(e){let t=document.createElementNS(Nt,"svg");t.setAttribute("class",e||""),t.setAttribute("viewBox","0 0 120 120"),t.setAttribute("aria-hidden","true");let s=document.createElementNS(Nt,"use");return s.setAttribute("href","#wolf"),t.append(s),t}var U={get(e){try{return localStorage.getItem(e)}catch{return null}},set(e,t){try{localStorage.setItem(e,t)}catch{}}},On=document.getElementById("app"),Bt=n("div",{class:"stack",role:"status","aria-live":"polite"}),Ft=n("div",{class:"stack"});On.replaceChildren(Bt,Ft);document.documentElement.lang="ar";document.documentElement.dir="rtl";var D=null,Q="wait",ie=null,_="",we="",Fe=-1,re="",He=!1,oe=null,Lt=null,ge="",q={nick:U.get("dh-nick")||"",avatar:U.get("dh-avatar")||It[0][0]},m={},w=null;function K(e,t){_=e,Ft.replaceChildren(t)}function Rn(){let e=n("button",{class:"btn ghost small",type:"button"}),t=()=>{e.textContent=se()?i.soundOff:i.soundOn,e.setAttribute("aria-pressed",String(se()))};return t(),e.addEventListener("click",()=>{J(),$t(!se()),t(),se()||$.join()}),e}function X(e,t=()=>zn(),s=i.leave){return n("div",{class:"topbar"},n("div",{class:"brand-mini"},Se(),i.name),n("div",{class:"row"},Rn(),e?n("button",{class:"btn ghost small",type:"button",onclick:t},s):null))}function jn(e){let t=Math.max(2,e),s=n("span",{class:"lives",role:"img","aria-label":`${i.livesWord} ${v(Math.max(0,e))}`});for(let r=0;r<t;r++)s.append(n("span",{class:r<e?"life":"life lost"}));return s}function Ht(e,t,{holder:s=!1,showLives:r=!1,showScore:o=!1}={}){let l=t.state,c=n("li",{class:["player",s?"holder":"",e.id===t.me?"me":"",r&&!e.alive&&!e.spectator?"out":""].join(" ").trim()});s&&c.append(Se("wolf-badge")),c.append(n("span",{class:"face","aria-hidden":"true"},e.avatar));let f=n("span",{class:"nick"},e.nick);e.id===t.me&&f.append(n("span",{class:"tag"},i.you)),e.id===t.me&&t.isHost&&f.append(n("span",{class:"tag host"},i.host)),c.append(f);let a=n("span",{class:"meta"});return r&&e.spectator?a.append(n("span",{class:"tag"},i.spectatorTag)):r&&!e.alive?a.append(n("span",{class:"tag"},i.outTag)):r&&a.append(jn(e.lives)),o&&a.append(n("span",{class:"score"},`${v(e.score)} ${i.points}`)),c.append(a),c}function te(){let e=[];Q==="wait"&&e.push(n("p",{class:"banner info"},i.connecting)),Q==="offline"&&!_.startsWith("daily")&&e.push(n("p",{class:"banner"},i.offline)),ie&&ie.status==="migrating"&&e.push(n("p",{class:"banner info"},i.migrating)),Bt.replaceChildren(...e)}function le(e=40){let t=n("div",{class:"confetti","aria-hidden":"true"}),s=["#F4B942","#2FD1C0","#F3EFE6","#FF6B4A"];for(let r=0;r<e;r++){let o=document.createElement("i");o.style.left=`${Math.random()*100}%`,o.style.background=s[r%s.length],o.style.animationDelay=`${Math.random()*.5}s`,o.style.animationDuration=`${1.3+Math.random()}s`,t.append(o)}document.body.append(t),setTimeout(()=>t.remove(),3200)}function In(){let e=n("div",{class:"flash","aria-hidden":"true"});document.body.append(e),setTimeout(()=>e.remove(),700)}function Bn(){m.error=n("p",{class:"error",role:"alert"}),m.nick=n("input",{class:"input",id:"nick",type:"text",maxlength:"16",autocomplete:"nickname",placeholder:i.nickPh,value:q.nick}),m.code=n("input",{class:"input code ltr",id:"room-code",type:"text",maxlength:"4",autocapitalize:"characters",autocomplete:"off",spellcheck:"false","aria-label":i.codeLabel,value:ge}),m.code.addEventListener("input",()=>{m.code.value=m.code.value.toUpperCase().replace(/[^A-Z0-9]/g,"")}),m.code.addEventListener("keydown",s=>{s.key==="Enter"&&(s.preventDefault(),ee("join",m.code.value))}),m.priv=n("button",{class:"btn grow",type:"button",onclick:()=>ee("private")},i.createPrivate),m.pub=n("button",{class:"btn alt grow",type:"button",onclick:()=>ee("public")},i.createPublic),m.joinBtn=n("button",{class:"btn alt",type:"button",onclick:()=>ee("join",m.code.value)},i.join),m.list=n("div",{class:"public-list"}),m.info=n("p",{class:"banner info"},i.inviteInfo),m.info.hidden=!ge;let e=n("div",{class:"avatars",role:"group","aria-label":i.avatarLabel});for(let[s,r]of It){let o=n("button",{class:"avatar-btn",type:"button","aria-label":r,"aria-pressed":String(q.avatar===s)},s);o.addEventListener("click",()=>{q.avatar=s;for(let l of e.children)l.setAttribute("aria-pressed",String(l===o))}),e.append(o)}let t=n("div",{class:"stack"},X(!1),n("div",{class:"home-grid"},n("div",{class:"stack home-side"},n("header",{class:"hero"},Se(),n("h1",null,i.name),n("p",null,i.tagline)),m.info),n("div",{class:"stack"},Qn(),n("section",{class:"card stack"},n("div",{class:"field"},n("label",{for:"nick"},i.nickLabel),m.nick),n("div",{class:"field"},n("span",{class:"muted small"},i.avatarLabel),e),m.error,n("div",{class:"row"},m.priv,m.pub)),n("section",{class:"card"},n("h2",null,i.joinTitle),n("div",{class:"row"},n("div",{class:"grow"},m.code),m.joinBtn)),n("section",{class:"card"},n("h2",null,i.publicTitle),m.list))));return _e(),qe(D?D.listPublic():[]),t}function _e(){if(!m.priv)return;let e=Q!=="ok";for(let t of[m.priv,m.pub,m.joinBtn])t.disabled=e}function qe(e){if(!(!m.list||_!=="home")){if(!e.length){m.list.replaceChildren(n("p",{class:"muted"},i.publicEmpty));return}m.list.replaceChildren(...e.map(t=>n("div",{class:"public-item"},n("div",{class:"name"},n("strong",null,t.host||i.name),n("div",{class:"muted small"},`${t.phase==="lobby"?i.waiting:i.playing} — ${i.players(t.count,t.max)}`)),n("button",{class:"btn small alt",type:"button",disabled:Q!=="ok"||t.count>=t.max,onclick:()=>ee("join",t.code)},i.join))))}}function Me(){K("home",Bn()),te()}async function ee(e,t){if(!D||Q!=="ok")return;if(q.nick=(m.nick?m.nick.value:q.nick).trim(),!q.nick){m.error.textContent=i.errors.needNick,m.nick.focus();return}U.set("dh-nick",q.nick),U.set("dh-avatar",q.avatar),m.error.textContent="",J(),[m.priv,m.pub,m.joinBtn].forEach(o=>{o.disabled=!0});let r=e==="join"?await D.joinRoom(t,q):await D.createRoom({categories:j.map(o=>o.id),rounds:3,turnMax:30},q,{isPublic:e==="public"});if(!r.ok){_e(),m.error&&_==="home"&&(m.error.textContent=i.errors[r.reason]||i.errors.generic);return}ge=""}function qt(){let e=/^#r-([A-Za-z0-9]{4})$/.exec(location.hash);if(!e)return;let t=e[1].toUpperCase();ie&&ie.code===t||(ge=t,_==="home"&&m.code&&(m.code.value=t,m.info.hidden=!1,q.nick&&Q==="ok"?ee("join",t):m.nick.focus()))}function Fn(e){return`${location.href.split("#")[0]}#r-${e}`}function Hn(e){let t=e.state,s=Fn(e.code),r=n("input",{class:"input ltr",readonly:!0,value:s,"aria-label":i.inviteLink});r.addEventListener("focus",()=>r.select());let o=n("p",{class:"muted small",role:"status"}),l=(E,L)=>async()=>{try{await navigator.clipboard.writeText(E),o.textContent=i.copied,L.focus()}catch{r.focus(),r.select(),o.textContent=i.copyFail}},c=n("button",{class:"btn alt small",type:"button"},i.copyCode),f=n("button",{class:"btn alt small",type:"button"},i.copyLink);c.addEventListener("click",l(e.code,c)),f.addEventListener("click",l(s,f));let a=n("ul",{class:"players"},t.players.map(E=>Ht(E,e))),P=E=>D.setSettings({categories:t.settings.categories,rounds:t.settings.rounds,turnMax:t.settings.turnMax,...E}),M;if(e.isHost){let E=n("div",{class:"chips"},j.map(O=>{let V=t.settings.categories.includes(O.id);return n("button",{class:"chip",type:"button","aria-pressed":String(V),onclick:()=>{let h=V?t.settings.categories.filter(b=>b!==O.id):[...t.settings.categories,O.id];h.length&&P({categories:h})}},O.title)})),L=n("div",{class:"stepper"},n("button",{type:"button","aria-label":i.less,disabled:t.settings.rounds<=1,onclick:()=>P({rounds:t.settings.rounds-1})},"−"),n("output",null,v(t.settings.rounds)),n("button",{type:"button","aria-label":i.more,disabled:t.settings.rounds>=10,onclick:()=>P({rounds:t.settings.rounds+1})},"+")),R=n("div",{class:"chips"},Dn.map(O=>n("button",{class:"chip",type:"button","aria-pressed":String(t.settings.turnMax===O),onclick:()=>P({turnMax:O})},i.speeds[O])));M=n("section",{class:"card"},n("h2",null,i.settings),n("div",{class:"setting"},n("span",null,i.categories),E),n("div",{class:"setting"},n("span",null,i.rounds),L),n("div",{class:"setting"},n("span",null,i.speed),R))}else{let E=j.filter(L=>t.settings.categories.includes(L.id)).map(L=>L.title).join("، ");M=n("section",{class:"card stack"},n("h2",null,i.settings),n("p",null,`${i.categories}: ${E}`),n("p",null,`${i.rounds}: ${v(t.settings.rounds)}`),n("p",null,`${i.speed}: ${i.speeds[t.settings.turnMax]||v(t.settings.turnMax)}`))}let B=t.players.length>=2,G=n("button",{class:"btn",type:"button",disabled:!B,onclick:()=>{J(),D.startGame()}},i.start);return n("div",{class:"stack"},X(!0),n("div",{class:"lobby-grid"},n("div",{class:"stack"},n("section",{class:"card code-box"},n("span",{class:"muted"},i.roomCode),n("div",{class:"code-big ltr","aria-label":i.roomCode},e.code),n("div",{class:"row center"},c,f),r,o),n("section",{class:"card"},n("h2",null,`${i.lobbyPlayers} (${v(t.players.length)}/${v(t.maxPlayers)})`),a)),n("div",{class:"stack"},M,e.isHost?n("div",{class:"stack"},G,B?null:n("p",{class:"muted"},i.need2)):n("p",{class:"banner info"},i.hostWaits))))}function qn(e){let t={};return t.pill=n("span",{class:"pill"}),t.cat=n("p",{class:"kicker"}),t.prompt=n("h2",{class:"prompt"}),t.turn=n("p",{class:"turn"}),t.moon=n("section",{class:"moon"},n("div",{class:"row center"},t.pill),t.cat,t.prompt,t.turn),t.input=n("input",{class:"input",id:"answer",type:"text",maxlength:"60",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:i.answerPh,"aria-label":i.answerLabel}),t.send=n("button",{class:"btn",type:"submit"},i.send),t.form=n("form",{class:"answer-form"},t.input,t.send),t.form.addEventListener("submit",s=>{s.preventDefault();let r=t.input.value.trim();!r||t.input.disabled||(J(),D.sendAnswer(r))}),t.toast=n("p",{class:"toast",role:"status","aria-live":"polite"}),t.players=n("ul",{class:"players"}),t.used=n("div",{class:"used"}),t.overlay=n("div",{class:"overlay",hidden:!0}),w=t,n("div",{class:"stack"},X(!0),n("div",{class:"game-grid"},n("div",{class:"game-main"},n("div",{class:"stage"},t.moon,t.form,t.toast),n("section",null,n("h3",{class:"section-title"},i.usedTitle),t.used)),n("section",{class:"game-side"},n("h3",{class:"section-title"},i.lobbyPlayers),t.players)),t.overlay)}function Be(e,t){w&&(w.toast.className=`toast ${t||""}`,w.toast.textContent=e,clearTimeout(Lt),Lt=setTimeout(()=>{w&&(w.toast.textContent="")},3200))}function ae(e){e&&!oe&&(oe=setInterval(()=>$.tick(),500),$.tick()),!e&&oe&&(clearInterval(oe),oe=null)}function Gn(e,t){let s=e.players.find(r=>r.id===t);return s?s.nick:""}function Wn(e,t){let s=e.state,r=t.by===e.me;if(t.type==="answer")r?(w.input.value="",(t.tier===3?$.rare:$.correct)(),t.tier===3&&le(24)):$.pass(),Be(`${i.ok(t.name,t.points)}${t.lifeGained?` — ${i.rare}`:""}`,"ok");else if(t.type==="reject"){if(!r)return;$.wrong(),Be(t.reason==="duplicate"?i.duplicate:i.unknown,"bad"),w.form.classList.remove("shake"),w.form.offsetWidth,w.form.classList.add("shake"),w.input.select()}else if(t.type==="pop"){$.pop(),In();let o=Gn(s,t.by);Be(t.eliminated?`${i.popped(o)} ${i.eliminated(o)}`:i.popped(o),"pop")}}function Un(e){let t=e.state,s=t.players.find(l=>l.id===e.me),r=t.players.find(l=>l.id===t.turn),o=t.phase==="round"&&t.turn===e.me;if(w.pill.textContent=i.roundOf(t.round.no,t.round.total),w.cat.textContent=t.round.category,w.prompt.textContent=t.round.prompt,w.turn.textContent=t.warn&&t.phase==="round"?i.warn:s?s.spectator?i.spectator:o?i.yourTurn:r?i.turnOf(r.nick):"":"",w.moon.classList.toggle("warn",!!t.warn&&t.phase==="round"),w.input.disabled=!o,o||(w.input.value=""),w.send.disabled=!o,w.players.replaceChildren(...t.players.map(l=>Ht(l,e,{holder:l.id===t.turn&&t.phase==="round",showLives:!0,showScore:!0}))),w.used.replaceChildren(...t.used.length?t.used.map(l=>n("span",{class:"chip"},l)):[n("span",{class:"muted small"},i.usedEmpty)]),o&&!He&&($.turn(),w.input.focus({preventScroll:!0})),He=o,t.phase==="between"){let l=t.players.find(c=>c.id===(t.result&&t.result.winnerId));w.overlay.replaceChildren(n("div",{class:"box"},l?n("div",{class:"face-xl","aria-hidden":"true"},l.avatar):null,n("h2",null,l?i.roundWinner(l.nick):i.noWinner),l?n("p",null,i.bonus(Ee)):null,n("p",{class:"muted"},i.nextSoon))),w.overlay.hidden=!1}else w.overlay.hidden=!0}function _n(e){let t=e.state;if(ae(!!t.warn&&t.phase==="round"&&e.status!=="migrating"),t.last&&t.last.seq!==Fe&&(Fe=t.last.seq,Wn(e,t.last)),t.phase==="between"){let s=`${e.code}:r${t.round.no}`;re!==s&&(re=s,t.result&&t.result.winnerId===e.me&&($.win(),le()))}}function Vn(e){let t=e.state,s=new Map(t.players.map(l=>[l.id,l])),r=(t.ranking||[]).map(l=>s.get(l)).filter(Boolean),o=(l,c,f)=>l&&n("div",{class:`spot ${c}`},c==="first"?n("span",{class:"crown"},i.champion):null,n("span",{class:"face","aria-hidden":"true"},l.avatar),n("span",{class:"nick"},l.nick),n("span",{class:"muted small"},`${v(l.score)} ${i.points}`));return n("div",{class:"stack"},X(!0),n("h2",{class:"center-text"},i.over),n("div",{class:"podium"},o(r[0],"first"),o(r[1],"second"),o(r[2],"third")),n("section",{class:"card"},n("ol",{class:"rank"},r.map((l,c)=>n("li",null,n("span",{class:"no"},v(c+1)),n("span",{class:"face","aria-hidden":"true"},l.avatar),n("span",{class:"nick"},l.nick),n("strong",null,v(l.score)))))),e.isHost?n("button",{class:"btn",type:"button",onclick:()=>D.rematch()},i.rematch):n("p",{class:"banner info"},i.hostRematch))}function Jn(e){try{location.hash!==`#r-${e}`&&(location.hash=`r-${e}`)}catch{}}function Yn(){try{history.replaceState(null,"",location.pathname+location.search)}catch{}}async function zn(){ae(!1),await D.leave(),Yn(),we="",w=null,_!=="home"&&Me()}function Kn(e){if(ie=e,te(),_.startsWith("daily"))return;let t=e.state;if(!e.code||!t){ae(!1),_!=="home"&&(we="",w=null,Me());return}we!==e.code&&(we=e.code,Fe=t.last?t.last.seq:-1,re="",He=!1,Jn(e.code),$.join()),t.phase==="lobby"?(ae(!1),w=null,K(`${e.code}:lobby`,Hn(e))):t.phase==="over"?(ae(!1),w=null,K(`${e.code}:over`,Vn(e)),re!==`${e.code}:over`&&(re=`${e.code}:over`,t.ranking&&t.ranking[0]===e.me&&$.win(),le(60))):(_!==`${e.code}:game`&&K(`${e.code}:game`,qn(e)),Un(e),_n(e))}var Gt="dh-daily",Ge="dh-streak",We="dh-best",Ve=e=>{try{return JSON.parse(U.get(e)||"null")}catch{return null}},Wt=()=>{let e=Ve(Gt);return e&&e.key===ve()?e:null};function Ue(){try{return new Date().toLocaleDateString("ar-SA-u-ca-gregory-nu-arab",{weekday:"long",day:"numeric",month:"long"})}catch{return ve()}}var p=null,N=null;function ce(){p&&p.timer&&clearInterval(p.timer),p=null,N=null}function xe(){ce(),Me()}function Qn(){let e=Wt();return n("section",{class:"card daily-card"},n("div",{class:"row"},n("div",{class:"grow"},n("h2",null,i.daily),n("p",{class:"muted small"},e?`${i.dailyDone}: ${v(e.total)} ${i.points}`:i.dailyShort)),n("button",{class:"btn",type:"button",onclick:()=>{J(),Xn()}},e?i.dailyView:i.dailyStart)))}function Xn(){ce();let e=Wt();if(e){Jt(e,!1);return}K("daily-intro",n("div",{class:"stack"},X(!0,xe,i.back),n("section",{class:"card stack daily-intro"},Se("daily-wolf"),n("h2",null,i.daily),n("p",{class:"muted"},Ue()),n("p",null,i.dailyDesc),n("ul",{class:"rules"},i.dailyRules.map(t=>n("li",null,t))),n("button",{class:"btn",type:"button",onclick:()=>{J(),Ut(!1)}},i.dailyStart)))),te()}function Ut(e){ce();let t=ve();p={practice:e,key:t,prompts:Ct(e?`practice:${Math.random()}`:t),i:-1,total:0,per:[],cur:null,used:null,timer:null,deadline:0,lastSec:-1},Vt()}var Zn=e=>(j.find(t=>t.prompts.some(s=>s.id===e.id))||{}).title||"";function _t(){p&&(clearInterval(p.timer),p.timer=null,p.cur&&p.per.push(p.cur),p.cur=null,Vt())}function Vt(){if(p.i++,p.i>=p.prompts.length){ts();return}let e=p.prompts[p.i];p.cur={text:e.text,category:Zn(e),names:[],pts:0},p.used=new Set,p.lastSec=-1,K(`daily-q${p.i}`,es(e)),te(),p.deadline=Date.now()+Ie*1e3,p.timer=setInterval(jt,100),jt(),N.input.focus({preventScroll:!0})}function es(e){let t={};return t.pill=n("span",{class:"pill"},i.qOf(p.i+1,p.prompts.length)),t.secs=n("span",{class:"secs"}),t.bar=n("i"),t.timer=n("div",{class:"timer",role:"img","aria-label":i.secondsWord},t.bar),t.moon=n("section",{class:"moon"},n("div",{class:"row center"},t.pill),n("p",{class:"kicker"},p.cur.category),n("h2",{class:"prompt"},e.text),n("div",{class:"timer-row"},t.timer,n("span",{class:"secs-wrap"},t.secs," ",i.secondsWord))),t.input=n("input",{class:"input",id:"answer",type:"text",maxlength:"60",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:i.answerPh,"aria-label":i.answerLabel}),t.form=n("form",{class:"answer-form"},t.input,n("button",{class:"btn",type:"submit"},i.send)),t.toast=n("p",{class:"toast",role:"status","aria-live":"polite"}),t.chips=n("div",{class:"used"}),t.score=n("div",{class:"big-score small-score"}),t.steps=n("ol",{class:"steps"}),t.next=n("button",{class:"btn alt",type:"button",onclick:()=>_t()},p.i+1>=p.prompts.length?i.finishQ:i.nextQ),t.form.addEventListener("submit",s=>{if(s.preventDefault(),!p)return;let r=t.input.value,o=Et(e,p.used,r);o.ok?(p.cur.names.push(o.name),p.cur.pts+=o.points,p.total+=o.points,t.input.value="",(o.tier===3?$.rare:$.correct)(),o.tier===3&&le(20),Ot(`${o.name} +${v(o.points)}${o.tier===3?` ${i.rare2}`:""}`,"ok"),Rt()):o.reason!=="empty"&&($.wrong(),Ot(o.reason==="duplicate"?i.duplicate:i.unknown,"bad"),t.form.classList.remove("shake"),t.form.offsetWidth,t.form.classList.add("shake"),t.input.select())}),N=t,Rt(),n("div",{class:"stack"},X(!0,xe,i.back),n("div",{class:"game-grid"},n("div",{class:"game-main"},n("div",{class:"stage"},t.moon,t.form,t.toast),n("section",null,n("h3",{class:"section-title"},i.answeredTitle),t.chips),t.next),n("section",{class:"game-side card"},n("h3",{class:"section-title"},i.yourScore),t.score,t.steps)))}var Dt=null;function Ot(e,t){N&&(N.toast.className=`toast ${t||""}`,N.toast.textContent=e,clearTimeout(Dt),Dt=setTimeout(()=>{N&&(N.toast.textContent="")},2500))}function Rt(){!p||!N||(N.score.textContent=v(p.total),N.chips.replaceChildren(...p.cur.names.length?p.cur.names.map(e=>n("span",{class:"chip"},e)):[n("span",{class:"muted small"},i.noneYet)]),N.steps.replaceChildren(...p.prompts.map((e,t)=>{let s=t<p.per.length,r=t===p.i?"now":s?"done":"";return n("li",{class:r},s?`${v(p.per[t].pts)}`:t===p.i?`${v(p.cur.pts)}`:"·")})))}function jt(){if(!p||!N)return;let e=Math.max(0,p.deadline-Date.now());N.bar.style.width=`${e/(Ie*1e3)*100}%`;let t=Math.ceil(e/1e3);N.secs.textContent=v(t),N.timer.classList.toggle("low",e<=5e3),e<=5e3&&e>0&&t!==p.lastSec&&(p.lastSec=t,$.tick()),e<=0&&($.pop(),_t())}function ts(){let e={key:p.key,total:p.total,per:p.per},t=p.practice;if(ce(),!t){U.set(Gt,JSON.stringify(e));let s=Ve(Ge);U.set(Ge,JSON.stringify({last:e.key,count:Pt(s,e.key)})),e.total>Number(U.get(We)||0)&&U.set(We,String(e.total))}$.win(),le(50),Jt(e,t)}function Jt(e,t){ce();let s=t?null:Ve(Ge),r=Number(U.get(We)||0),o=n("p",{class:"muted small",role:"status"}),l=e.per.map((f,a)=>`${v(a+1)}) ${v(f.pts)}`).join("  "),c=n("button",{class:"btn small",type:"button"},i.shareResult);c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(i.shareText(Ue(),e.total,l)),o.textContent=i.copied}catch{o.textContent=i.copyFail}}),K("daily-results",n("div",{class:"stack"},X(!0,xe,i.back),n("section",{class:"card center-block"},n("p",{class:"muted"},t?i.practiceLabel:Ue()),n("div",{class:"big-score"},v(e.total)),n("p",null,i.points),s&&s.count>1?n("p",{class:"streak"},i.streak(s.count)):null,r?n("p",{class:"muted small"},`${i.best}: ${v(r)}`):null,n("div",{class:"row center"},c,n("button",{class:"btn alt small",type:"button",onclick:()=>{J(),Ut(!0)}},i.practice),n("button",{class:"btn ghost small",type:"button",onclick:xe},i.toHome)),o),n("section",{class:"card"},n("ol",{class:"dq"},e.per.map(f=>n("li",null,n("div",{class:"dq-head"},n("strong",null,f.text),n("span",{class:"score"},`${v(f.pts)} ${i.points}`)),n("div",{class:"used"},f.names.length?f.names.map(a=>n("span",{class:"chip"},a)):[n("span",{class:"muted small"},i.noAnswers)]))))))),te()}Me();(async()=>{let e=null;try{e=window.claude?await window.claude.use("room"):null}catch{e=null}D=Tt(e),D.onState(Kn),D.onPublic(qe),Q=e?"ok":"offline",te(),_e(),qe(D.listPublic()),qt()})();window.addEventListener("hashchange",qt);})();
+${A(a)} نقطة
+${n}`,rare2:"إجابة نادرة!",soundOn:"الصوت مفعّل",soundOff:"الصوت مكتوم",leave:"مغادرة",roomCode:"رمز الغرفة",copyCode:"نسخ الرمز",copyLink:"نسخ رابط الدعوة",copied:"تم النسخ",copyFail:"تعذّر النسخ تلقائياً. حدّد الرابط وانسخه يدوياً.",inviteLink:"رابط الدعوة",lobbyPlayers:"اللاعبون",settings:"إعدادات اللعبة",categories:"الفئات",rounds:"عدد الجولات",speed:"مدة الإجابة",speedHint:"أقصى وقت للفتيل قبل ما يعوي الذئب، ويختاره المضيف.",secs:e=>`${A(e)} ثانية`,newQ:"سؤال جديد! الدور رجع لمن غلط",rarity:"ندرة الإجابة",tiers:{1:"شائعة",2:"متوسطة",3:"نادرة جداً"},start:"ابدأ اللعبة",need2:"تحتاج لاعبَين على الأقل لبدء اللعبة.",hostWaits:"بانتظار المضيف ليبدأ اللعبة.",host:"المضيف",you:"أنت",spectatorTag:"متفرج",outTag:"خرج",roundOf:(e,a)=>`الجولة ${A(e)} من ${A(a)}`,yourTurn:"دورك! اذكر إجابتك",turnOf:e=>`دور ${e}`,spectator:"أنت متفرج. ستنضم في الجولة القادمة.",answerPh:"اكتب إجابتك (عربي أو English)",answerLabel:"إجابتك",send:"إرسال",usedTitle:"قيلت سابقاً",usedEmpty:"لم يُذكر شيء بعد.",warn:"الذئب يوشك أن يعوي!",ok:(e,a)=>`${e} +${A(a)}`,rare:"إجابة نادرة! حياة إضافية",unknown:"هذه الإجابة ليست في القائمة.",duplicate:"قيلت من قبل.",popped:e=>`عوى الذئب على ${e}!`,eliminated:e=>`خرج ${e} من الجولة.`,roundWinner:e=>`فاز بالجولة ${e}`,noWinner:"انتهت الجولة بلا فائز",bonus:e=>`+${A(e)} نقطة للفائز`,nextSoon:"الجولة القادمة بعد لحظات…",over:"انتهت اللعبة",champion:"البطل",points:"نقطة",rematch:"إعادة اللعب",hostRematch:"بانتظار المضيف لإعادة اللعب.",less:"أقل",more:"أكثر"},bt=[["🐺","ذئب"],["🦅","صقر"],["🐪","جمل"],["🦌","مها"],["🐎","خيل أصيلة"],["🦊","فنك"],["🦉","بومة"],["🌙","هلال"],["☕","دلّة"],["🌴","نخلة"],["🦂","عقرب"],["🏜️","صحراء"]],ct=5;function t(e,a,...n){let o=document.createElement(e);for(let[r,l]of Object.entries(a||{}))l==null||l===!1||(r==="class"?o.className=l:r.startsWith("on")?o.addEventListener(r.slice(2),l):o.setAttribute(r,l===!0?"":String(l)));for(let r of n.flat())r==null||r===!1||o.append(r.nodeType?r:document.createTextNode(String(r)));return o}var ut="http://www.w3.org/2000/svg";function xe(e){let a=document.createElementNS(ut,"svg");a.setAttribute("class",e||""),a.setAttribute("viewBox","0 0 120 120"),a.setAttribute("aria-hidden","true");let n=document.createElementNS(ut,"use");return n.setAttribute("href","#wolf"),a.append(n),a}var J={get(e){try{return localStorage.getItem(e)}catch{return null}},set(e,a){try{localStorage.setItem(e,a)}catch{}}},fn=document.getElementById("app"),gt=t("div",{class:"stack",role:"status","aria-live":"polite"}),yt=t("div",{class:"stack"});fn.replaceChildren(gt,yt);document.documentElement.lang="ar";document.documentElement.dir="rtl";var G=null,_="wait",de=null,q="",Ce="",We=-1,Je=0,ce="",qe=!1,le=null,dt=null,Te="",O={nick:J.get("dh-nick")||"",avatar:J.get("dh-avatar")||bt[0][0]},h={},w=null;function Z(e,a){q=e,yt.replaceChildren(a)}function bn(){let e=t("button",{class:"btn ghost small",type:"button"}),a=()=>{e.textContent=ie()?s.soundOff:s.soundOn,e.setAttribute("aria-pressed",String(ie()))};return a(),e.addEventListener("click",()=>{V(),rt(!ie()),a(),ie()||D.join()}),e}function Q(e,a=()=>Ln(),n=s.leave){return t("div",{class:"topbar"},t("div",{class:"brand-mini"},xe(),s.name),t("div",{class:"row"},bn(),e?t("button",{class:"btn ghost small",type:"button",onclick:a},n):null))}function gn(e){let a=Math.max(oe,e),n=t("span",{class:"lives",role:"img","aria-label":`${s.livesWord} ${A(Math.max(0,e))}`});for(let o=0;o<a;o++)n.append(t("span",{class:o<e?"life":"life lost"}));return n}function kt(e,a,{holder:n=!1,showLives:o=!1,showScore:r=!1}={}){let l=a.state,c=t("li",{class:["player",n?"holder":"",e.id===a.me?"me":"",o&&!e.alive&&!e.spectator?"out":""].join(" ").trim()});n&&c.append(xe("wolf-badge")),c.append(t("span",{class:"face","aria-hidden":"true"},e.avatar));let u=t("span",{class:"nick"},e.nick);e.id===a.me&&u.append(t("span",{class:"tag"},s.you)),e.id===a.me&&a.isHost&&u.append(t("span",{class:"tag host"},s.host)),c.append(u);let i=t("span",{class:"meta"});return o&&e.spectator?i.append(t("span",{class:"tag"},s.spectatorTag)):o&&!e.alive?i.append(t("span",{class:"tag"},s.outTag)):o&&i.append(gn(e.lives)),r&&i.append(t("span",{class:"score"},`${A(e.score)} ${s.points}`)),c.append(i),c}function te(){let e=[];_==="wait"&&e.push(t("p",{class:"banner info"},s.connecting)),_==="offline"&&!q.startsWith("daily")&&e.push(t("p",{class:"banner"},s.offline)),de&&de.status==="migrating"&&e.push(t("p",{class:"banner info"},s.migrating)),gt.replaceChildren(...e)}function pe(e=40){let a=t("div",{class:"confetti","aria-hidden":"true"}),n=["#F4B942","#2FD1C0","#F3EFE6","#FF6B4A"];for(let o=0;o<e;o++){let r=document.createElement("i");r.style.left=`${Math.random()*100}%`,r.style.background=n[o%n.length],r.style.animationDelay=`${Math.random()*.5}s`,r.style.animationDuration=`${1.3+Math.random()}s`,a.append(r)}document.body.append(a),setTimeout(()=>a.remove(),3200)}function yn(){let e=t("div",{class:"flash","aria-hidden":"true"});document.body.append(e),setTimeout(()=>e.remove(),700)}function St(){let e=t("i"),a=t("span",{class:"rarity-label"}),n=t("div",{class:"rarity",hidden:!0,role:"img","aria-label":s.rarity},t("div",{class:"rarity-head"},t("span",{class:"muted small"},s.rarity),a),t("div",{class:"rarity-track"},e,t("b",{class:"tick t1"}),t("b",{class:"tick t2"}))),o=null;return n.show=r=>{let l={1:34,2:67,3:100}[r]||0;n.hidden=!1,n.className=`rarity tier${r}`,n.setAttribute("aria-label",`${s.rarity}: ${s.tiers[r]||""}`),a.textContent=s.tiers[r]||"",e.style.transition="none",e.style.width="0%",e.offsetWidth,e.style.transition="",e.style.width=`${l}%`,clearTimeout(o),o=setTimeout(()=>{n.hidden=!0},4200)},n}function kn(){h.error=t("p",{class:"error",role:"alert"}),h.nick=t("input",{class:"input",id:"nick",type:"text",maxlength:"16",autocomplete:"nickname",placeholder:s.nickPh,value:O.nick}),h.code=t("input",{class:"input code ltr",id:"room-code",type:"text",maxlength:"4",autocapitalize:"characters",autocomplete:"off",spellcheck:"false","aria-label":s.codeLabel,value:Te}),h.code.addEventListener("input",()=>{h.code.value=h.code.value.toUpperCase().replace(/[^A-Z0-9]/g,"")}),h.code.addEventListener("keydown",n=>{n.key==="Enter"&&(n.preventDefault(),ae("join",h.code.value))}),h.priv=t("button",{class:"btn grow",type:"button",onclick:()=>ae("private")},s.createPrivate),h.pub=t("button",{class:"btn alt grow",type:"button",onclick:()=>ae("public")},s.createPublic),h.joinBtn=t("button",{class:"btn alt",type:"button",onclick:()=>ae("join",h.code.value)},s.join),h.list=t("div",{class:"public-list"}),h.info=t("p",{class:"banner info"},s.inviteInfo),h.info.hidden=!Te;let e=t("div",{class:"avatars",role:"group","aria-label":s.avatarLabel});for(let[n,o]of bt){let r=t("button",{class:"avatar-btn",type:"button","aria-label":o,"aria-pressed":String(O.avatar===n)},n);r.addEventListener("click",()=>{O.avatar=n;for(let l of e.children)l.setAttribute("aria-pressed",String(l===r))}),e.append(r)}let a=t("div",{class:"stack"},Q(!1),t("div",{class:"home-grid"},t("div",{class:"stack home-side"},t("header",{class:"hero"},xe(),t("h1",null,s.name),t("p",null,s.tagline)),h.info),t("div",{class:"stack"},En(),t("section",{class:"card stack"},t("div",{class:"field"},t("label",{for:"nick"},s.nickLabel),h.nick),t("div",{class:"field"},t("span",{class:"muted small"},s.avatarLabel),e),h.error,t("div",{class:"row"},h.priv,h.pub)),t("section",{class:"card"},t("h2",null,s.joinTitle),t("div",{class:"row"},t("div",{class:"grow"},h.code),h.joinBtn)),t("section",{class:"card"},t("h2",null,s.publicTitle),h.list))));return _e(),Ve(G?G.listPublic():[]),a}function _e(){if(!h.priv)return;let e=_!=="ok";for(let a of[h.priv,h.pub,h.joinBtn])a.disabled=e}function Ve(e){if(!(!h.list||q!=="home")){if(!e.length){h.list.replaceChildren(t("p",{class:"muted"},s.publicEmpty));return}h.list.replaceChildren(...e.map(a=>t("div",{class:"public-item"},t("div",{class:"name"},t("strong",null,a.host||s.name),t("div",{class:"muted small"},`${a.phase==="lobby"?s.waiting:s.playing} — ${s.players(a.count,a.max)}`)),t("button",{class:"btn small alt",type:"button",disabled:_!=="ok"||a.count>=a.max,onclick:()=>ae("join",a.code)},s.join))))}}function Be(){Z("home",kn()),te()}async function ae(e,a){if(!G||_!=="ok")return;if(O.nick=(h.nick?h.nick.value:O.nick).trim(),!O.nick){h.error.textContent=s.errors.needNick,h.nick.focus();return}J.set("dh-nick",O.nick),J.set("dh-avatar",O.avatar),h.error.textContent="",V(),[h.priv,h.pub,h.joinBtn].forEach(r=>{r.disabled=!0});let o=e==="join"?await G.joinRoom(a,O):await G.createRoom({categories:F.map(r=>r.id),rounds:3,turnMax:30},O,{isPublic:e==="public"});if(!o.ok){_e(),h.error&&q==="home"&&(h.error.textContent=s.errors[o.reason]||s.errors.generic);return}Te=""}function wt(){let e=/^#r-([A-Za-z0-9]{4})$/.exec(location.hash);if(!e)return;let a=e[1].toUpperCase();de&&de.code===a||(Te=a,q==="home"&&h.code&&(h.code.value=a,h.info.hidden=!1,O.nick&&_==="ok"?ae("join",a):h.nick.focus()))}function Sn(e){return`${location.href.split("#")[0]}#r-${e}`}function wn(e){let a=e.state,n=Sn(e.code),o=t("input",{class:"input ltr",readonly:!0,value:n,"aria-label":s.inviteLink});o.addEventListener("focus",()=>o.select());let r=t("p",{class:"muted small",role:"status"}),l=(C,v)=>async()=>{try{await navigator.clipboard.writeText(C),r.textContent=s.copied,v.focus()}catch{o.focus(),o.select(),r.textContent=s.copyFail}},c=t("button",{class:"btn alt small",type:"button"},s.copyCode),u=t("button",{class:"btn alt small",type:"button"},s.copyLink);c.addEventListener("click",l(e.code,c)),u.addEventListener("click",l(n,u));let i=t("ul",{class:"players"},a.players.map(C=>kt(C,e))),k=C=>G.setSettings({categories:a.settings.categories,rounds:a.settings.rounds,turnMax:a.settings.turnMax,...C}),M;if(e.isHost){let C=t("div",{class:"chips"},F.map(z=>{let f=a.settings.categories.includes(z.id);return t("button",{class:"chip",type:"button","aria-pressed":String(f),onclick:()=>{let g=f?a.settings.categories.filter(B=>B!==z.id):[...a.settings.categories,z.id];g.length&&k({categories:g})}},z.title)})),v=t("div",{class:"stepper"},t("button",{type:"button","aria-label":s.less,disabled:a.settings.rounds<=1,onclick:()=>k({rounds:a.settings.rounds-1})},"−"),t("output",null,A(a.settings.rounds)),t("button",{type:"button","aria-label":s.more,disabled:a.settings.rounds>=10,onclick:()=>k({rounds:a.settings.rounds+1})},"+")),E=a.settings.turnMax,j=t("div",{class:"stack"},t("div",{class:"stepper"},t("button",{type:"button","aria-label":s.less,disabled:E<=re,onclick:()=>k({turnMax:Math.max(re,E-ct)})},"−"),t("output",null,s.secs(E)),t("button",{type:"button","aria-label":s.more,disabled:E>=se,onclick:()=>k({turnMax:Math.min(se,E+ct)})},"+")),t("span",{class:"muted small"},s.speedHint));M=t("section",{class:"card"},t("h2",null,s.settings),t("div",{class:"setting"},t("span",null,s.categories),C),t("div",{class:"setting"},t("span",null,s.rounds),v),t("div",{class:"setting"},t("span",null,s.speed),j))}else{let C=F.filter(v=>a.settings.categories.includes(v.id)).map(v=>v.title).join("، ");M=t("section",{class:"card stack"},t("h2",null,s.settings),t("p",null,`${s.categories}: ${C}`),t("p",null,`${s.rounds}: ${A(a.settings.rounds)}`),t("p",null,`${s.speed}: ${s.secs(a.settings.turnMax)}`))}let T=a.players.length>=2,H=t("button",{class:"btn",type:"button",disabled:!T,onclick:()=>{V(),G.startGame()}},s.start);return t("div",{class:"stack"},Q(!0),t("div",{class:"lobby-grid"},t("div",{class:"stack"},t("section",{class:"card code-box"},t("span",{class:"muted"},s.roomCode),t("div",{class:"code-big ltr","aria-label":s.roomCode},e.code),t("div",{class:"row center"},c,u),o,r),t("section",{class:"card"},t("h2",null,`${s.lobbyPlayers} (${A(a.players.length)}/${A(a.maxPlayers)})`),i)),t("div",{class:"stack"},M,e.isHost?t("div",{class:"stack"},H,T?null:t("p",{class:"muted"},s.need2)):t("p",{class:"banner info"},s.hostWaits))))}function Mn(e){let a={};return a.pill=t("span",{class:"pill"}),a.cat=t("p",{class:"kicker"}),a.prompt=t("h2",{class:"prompt"}),a.turn=t("p",{class:"turn"}),a.moon=t("section",{class:"moon"},t("div",{class:"row center"},a.pill),a.cat,a.prompt,a.turn),a.input=t("input",{class:"input",id:"answer",type:"text",maxlength:"60",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:s.answerPh,"aria-label":s.answerLabel}),a.send=t("button",{class:"btn",type:"submit"},s.send),a.form=t("form",{class:"answer-form"},a.input,a.send),a.form.addEventListener("submit",n=>{n.preventDefault();let o=a.input.value.trim();!o||a.input.disabled||(V(),G.sendAnswer(o))}),a.toast=t("p",{class:"toast",role:"status","aria-live":"polite"}),a.rarity=St(),a.players=t("ul",{class:"players"}),a.used=t("div",{class:"used"}),a.overlay=t("div",{class:"overlay",hidden:!0}),w=a,t("div",{class:"stack"},Q(!0),t("div",{class:"game-grid"},t("div",{class:"game-main"},t("div",{class:"stage"},a.moon,a.form,a.toast,a.rarity),t("section",null,t("h3",{class:"section-title"},s.usedTitle),a.used)),t("section",{class:"game-side"},t("h3",{class:"section-title"},s.lobbyPlayers),a.players)),a.overlay)}function ve(e,a){w&&(w.toast.className=`toast ${a||""}`,w.toast.textContent=e,clearTimeout(dt),dt=setTimeout(()=>{w&&(w.toast.textContent="")},3200))}function ue(e){e&&!le&&(le=setInterval(()=>D.tick(),500),D.tick()),!e&&le&&(clearInterval(le),le=null)}function An(e,a){let n=e.players.find(o=>o.id===a);return n?n.nick:""}function Cn(e,a){let n=e.state,o=a.by===e.me;if(a.type==="answer")o?(w.input.value="",(a.tier===3?D.rare:D.correct)(),a.tier===3&&pe(24)):D.pass(),ve(`${s.ok(a.name,a.points)}${a.lifeGained?` — ${s.rare}`:""}`,"ok"),w.rarity.show(a.tier);else if(a.type==="reject"){if(!o)return;D.wrong(),ve(a.reason==="duplicate"?s.duplicate:s.unknown,"bad"),w.form.classList.remove("shake"),w.form.offsetWidth,w.form.classList.add("shake"),w.input.select()}else if(a.type==="pop"){D.pop(),yn();let r=An(n,a.by);ve(a.eliminated?`${s.popped(r)} ${s.eliminated(r)}`:s.popped(r),"pop")}}function vn(e){let a=e.state,n=a.players.find(l=>l.id===e.me),o=a.players.find(l=>l.id===a.turn),r=a.phase==="round"&&a.turn===e.me;if(w.pill.textContent=s.roundOf(a.round.no,a.round.total),w.cat.textContent=a.round.category,w.prompt.textContent=a.round.prompt,w.turn.textContent=a.warn&&a.phase==="round"?s.warn:n?n.spectator?s.spectator:r?s.yourTurn:o?s.turnOf(o.nick):"":"",w.moon.classList.toggle("warn",!!a.warn&&a.phase==="round"),w.input.disabled=!r,r||(w.input.value=""),w.send.disabled=!r,w.players.replaceChildren(...a.players.map(l=>kt(l,e,{holder:l.id===a.turn&&a.phase==="round",showLives:!0,showScore:!0}))),w.used.replaceChildren(...a.used.length?a.used.map(l=>t("span",{class:"chip"},l)):[t("span",{class:"muted small"},s.usedEmpty)]),r&&!qe&&(D.turn(),w.input.focus({preventScroll:!0})),qe=r,a.phase==="between"){let l=a.players.find(c=>c.id===(a.result&&a.result.winnerId));w.overlay.replaceChildren(t("div",{class:"box"},l?t("div",{class:"face-xl","aria-hidden":"true"},l.avatar):null,t("h2",null,l?s.roundWinner(l.nick):s.noWinner),l?t("p",null,s.bonus(Re)):null,t("p",{class:"muted"},s.nextSoon))),w.overlay.hidden=!1}else w.overlay.hidden=!0}function Tn(e){let a=e.state;if(ue(!!a.warn&&a.phase==="round"&&e.status!=="migrating"),a.last&&a.last.seq!==We&&(We=a.last.seq,Cn(e,a.last)),a.phase==="round"&&a.round&&a.round.swapped&&a.round.swapped!==Je&&(Je=a.round.swapped,setTimeout(()=>ve(s.newQ,"info"),900),w&&(w.moon.classList.remove("swap"),w.moon.offsetWidth,w.moon.classList.add("swap"))),a.phase==="between"){let n=`${e.code}:r${a.round.no}`;ce!==n&&(ce=n,a.result&&a.result.winnerId===e.me&&(D.win(),pe()))}}function Pn(e){let a=e.state,n=new Map(a.players.map(l=>[l.id,l])),o=(a.ranking||[]).map(l=>n.get(l)).filter(Boolean),r=(l,c,u)=>l&&t("div",{class:`spot ${c}`},c==="first"?t("span",{class:"crown"},s.champion):null,t("span",{class:"face","aria-hidden":"true"},l.avatar),t("span",{class:"nick"},l.nick),t("span",{class:"muted small"},`${A(l.score)} ${s.points}`));return t("div",{class:"stack"},Q(!0),t("h2",{class:"center-text"},s.over),t("div",{class:"podium"},r(o[0],"first"),r(o[1],"second"),r(o[2],"third")),t("section",{class:"card"},t("ol",{class:"rank"},o.map((l,c)=>t("li",null,t("span",{class:"no"},A(c+1)),t("span",{class:"face","aria-hidden":"true"},l.avatar),t("span",{class:"nick"},l.nick),t("strong",null,A(l.score)))))),e.isHost?t("button",{class:"btn",type:"button",onclick:()=>G.rematch()},s.rematch):t("p",{class:"banner info"},s.hostRematch))}function xn(e){try{location.hash!==`#r-${e}`&&(location.hash=`r-${e}`)}catch{}}function Bn(){try{history.replaceState(null,"",location.pathname+location.search)}catch{}}async function Ln(){ue(!1),await G.leave(),Bn(),Ce="",w=null,q!=="home"&&Be()}function Dn(e){if(de=e,te(),q.startsWith("daily"))return;let a=e.state;if(!e.code||!a){ue(!1),q!=="home"&&(Ce="",w=null,Be());return}Ce!==e.code&&(Ce=e.code,We=a.last?a.last.seq:-1,Je=a.round&&a.round.swapped||0,ce="",qe=!1,xn(e.code),D.join()),a.phase==="lobby"?(ue(!1),w=null,Z(`${e.code}:lobby`,wn(e))):a.phase==="over"?(ue(!1),w=null,Z(`${e.code}:over`,Pn(e)),ce!==`${e.code}:over`&&(ce=`${e.code}:over`,a.ranking&&a.ranking[0]===e.me&&D.win(),pe(60))):(q!==`${e.code}:game`&&Z(`${e.code}:game`,Mn(e)),vn(e),Tn(e))}var Mt="dh-daily",Ue="dh-streak",Ye="dh-best",Qe=e=>{try{return JSON.parse(J.get(e)||"null")}catch{return null}},At=()=>{let e=Qe(Mt);return e&&e.key===Ae()?e:null};function Ze(){try{return new Date().toLocaleDateString("ar-SA-u-ca-gregory-nu-arab",{weekday:"long",day:"numeric",month:"long"})}catch{return Ae()}}var m=null,R=null;function me(){m&&m.timer&&clearInterval(m.timer),m=null,R=null}function Pe(){me(),Be()}function En(){let e=At();return t("section",{class:"card daily-card"},t("div",{class:"row"},t("div",{class:"grow"},t("h2",null,s.daily),t("p",{class:"muted small"},e?`${s.dailyDone}: ${A(e.total)} ${s.points}`:s.dailyShort)),t("button",{class:"btn",type:"button",onclick:()=>{V(),Nn()}},e?s.dailyView:s.dailyStart)))}function Nn(){me();let e=At();if(e){Pt(e,!1);return}Z("daily-intro",t("div",{class:"stack"},Q(!0,Pe,s.back),t("section",{class:"card stack daily-intro"},xe("daily-wolf"),t("h2",null,s.daily),t("p",{class:"muted"},Ze()),t("p",null,s.dailyDesc),t("ul",{class:"rules"},s.dailyRules.map(a=>t("li",null,a))),t("button",{class:"btn",type:"button",onclick:()=>{V(),Ct(!1)}},s.dailyStart)))),te()}function Ct(e){me();let a=Ae();m={practice:e,key:a,prompts:st(e?`practice:${Math.random()}`:a),i:-1,total:0,per:[],cur:null,used:null,timer:null,deadline:0,lastSec:-1},Tt()}var Rn=e=>(F.find(a=>a.prompts.some(n=>n.id===e.id))||{}).title||"";function vt(){m&&(clearInterval(m.timer),m.timer=null,m.cur&&m.per.push(m.cur),m.cur=null,Tt())}function Tt(){if(m.i++,m.i>=m.prompts.length){Gn();return}let e=m.prompts[m.i];m.cur={text:e.text,category:Rn(e),names:[],pts:0},m.used=new Set,m.lastSec=-1,Z(`daily-q${m.i}`,Hn(e)),te(),m.deadline=Date.now()+ze*1e3,m.timer=setInterval(ft,100),ft(),R.input.focus({preventScroll:!0})}function Hn(e){let a={};return a.pill=t("span",{class:"pill"},s.qOf(m.i+1,m.prompts.length)),a.secs=t("span",{class:"secs"}),a.bar=t("i"),a.timer=t("div",{class:"timer",role:"img","aria-label":s.secondsWord},a.bar),a.moon=t("section",{class:"moon"},t("div",{class:"row center"},a.pill),t("p",{class:"kicker"},m.cur.category),t("h2",{class:"prompt"},e.text),t("div",{class:"timer-row"},a.timer,t("span",{class:"secs-wrap"},a.secs," ",s.secondsWord))),a.input=t("input",{class:"input",id:"answer",type:"text",maxlength:"60",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:s.answerPh,"aria-label":s.answerLabel}),a.form=t("form",{class:"answer-form"},a.input,t("button",{class:"btn",type:"submit"},s.send)),a.toast=t("p",{class:"toast",role:"status","aria-live":"polite"}),a.rarity=St(),a.chips=t("div",{class:"used"}),a.score=t("div",{class:"big-score small-score"}),a.steps=t("ol",{class:"steps"}),a.next=t("button",{class:"btn alt",type:"button",onclick:()=>vt()},m.i+1>=m.prompts.length?s.finishQ:s.nextQ),a.form.addEventListener("submit",n=>{if(n.preventDefault(),!m)return;let o=a.input.value,r=it(e,m.used,o);r.ok?(m.cur.names.push(r.name),m.cur.pts+=r.points,m.total+=r.points,a.input.value="",(r.tier===3?D.rare:D.correct)(),r.tier===3&&pe(20),mt(`${r.name} +${A(r.points)}${r.tier===3?` ${s.rare2}`:""}`,"ok"),a.rarity.show(r.tier),ht()):r.reason!=="empty"&&(D.wrong(),mt(r.reason==="duplicate"?s.duplicate:s.unknown,"bad"),a.form.classList.remove("shake"),a.form.offsetWidth,a.form.classList.add("shake"),a.input.select())}),R=a,ht(),t("div",{class:"stack"},Q(!0,Pe,s.back),t("div",{class:"game-grid"},t("div",{class:"game-main"},t("div",{class:"stage"},a.moon,a.form,a.toast,a.rarity),t("section",null,t("h3",{class:"section-title"},s.answeredTitle),a.chips),a.next),t("section",{class:"game-side card"},t("h3",{class:"section-title"},s.yourScore),a.score,a.steps)))}var pt=null;function mt(e,a){R&&(R.toast.className=`toast ${a||""}`,R.toast.textContent=e,clearTimeout(pt),pt=setTimeout(()=>{R&&(R.toast.textContent="")},2500))}function ht(){!m||!R||(R.score.textContent=A(m.total),R.chips.replaceChildren(...m.cur.names.length?m.cur.names.map(e=>t("span",{class:"chip"},e)):[t("span",{class:"muted small"},s.noneYet)]),R.steps.replaceChildren(...m.prompts.map((e,a)=>{let n=a<m.per.length,o=a===m.i?"now":n?"done":"";return t("li",{class:o},n?`${A(m.per[a].pts)}`:a===m.i?`${A(m.cur.pts)}`:"·")})))}function ft(){if(!m||!R)return;let e=Math.max(0,m.deadline-Date.now());R.bar.style.width=`${e/(ze*1e3)*100}%`;let a=Math.ceil(e/1e3);R.secs.textContent=A(a),R.timer.classList.toggle("low",e<=5e3),e<=5e3&&e>0&&a!==m.lastSec&&(m.lastSec=a,D.tick()),e<=0&&(D.pop(),vt())}function Gn(){let e={key:m.key,total:m.total,per:m.per},a=m.practice;if(me(),!a){J.set(Mt,JSON.stringify(e));let n=Qe(Ue);J.set(Ue,JSON.stringify({last:e.key,count:lt(n,e.key)})),e.total>Number(J.get(Ye)||0)&&J.set(Ye,String(e.total))}D.win(),pe(50),Pt(e,a)}function Pt(e,a){me();let n=a?null:Qe(Ue),o=Number(J.get(Ye)||0),r=t("p",{class:"muted small",role:"status"}),l=e.per.map((u,i)=>`${A(i+1)}) ${A(u.pts)}`).join("  "),c=t("button",{class:"btn small",type:"button"},s.shareResult);c.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(s.shareText(Ze(),e.total,l)),r.textContent=s.copied}catch{r.textContent=s.copyFail}}),Z("daily-results",t("div",{class:"stack"},Q(!0,Pe,s.back),t("section",{class:"card center-block"},t("p",{class:"muted"},a?s.practiceLabel:Ze()),t("div",{class:"big-score"},A(e.total)),t("p",null,s.points),n&&n.count>1?t("p",{class:"streak"},s.streak(n.count)):null,o?t("p",{class:"muted small"},`${s.best}: ${A(o)}`):null,t("div",{class:"row center"},c,t("button",{class:"btn alt small",type:"button",onclick:()=>{V(),Ct(!0)}},s.practice),t("button",{class:"btn ghost small",type:"button",onclick:Pe},s.toHome)),r),t("section",{class:"card"},t("ol",{class:"dq"},e.per.map(u=>t("li",null,t("div",{class:"dq-head"},t("strong",null,u.text),t("span",{class:"score"},`${A(u.pts)} ${s.points}`)),t("div",{class:"used"},u.names.length?u.names.map(i=>t("span",{class:"chip"},i)):[t("span",{class:"muted small"},s.noAnswers)]))))))),te()}Be();(async()=>{let e=null;try{e=window.claude?await window.claude.use("room"):null}catch{e=null}G=ot(e),G.onState(Dn),G.onPublic(Ve),_=e?"ok":"offline",te(),_e(),Ve(G.listPublic()),wt()})();window.addEventListener("hashchange",wt);})();
 </script>
 </body>
 </html>

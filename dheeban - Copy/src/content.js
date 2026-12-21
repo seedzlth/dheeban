@@ -1,20 +1,47 @@
-// Line format: اسم|بديل|بديل:درجة_الندرة:المنطقة
+// Line format: اسم|بديل|English:درجة_الندرة:المنطقة
 // tier 1 = شائع (10 نقاط) · 2 = متوسط (20) · 3 = نادر (35)
+// Several raw banks can feed one prompt; the same answer appearing twice is merged.
+// English names from english.js are attached to each answer.
 
 import { normalizeAr } from './normalize.js';
 import * as more from './content-more.js';
+import * as glob from './content-global.js';
+import { EN } from './english.js';
 
-function prompt(id, text, raw) {
-  const entries = raw
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((line, i) => {
-      const [names, tier, region] = line.split(':');
-      const seen = new Set();
-      const list = names.split('|').filter((n) => { const k = normalizeAr(n); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-      return { id: `${id}-${i}`, names: list, tier: Number(tier), region };
+const enMap = new Map();
+for (const line of EN.split('\n')) {
+  const i = line.indexOf('=');
+  if (i < 1) continue;
+  const left = line.slice(0, i).trim();
+  const c = left.indexOf(':');
+  const scope = c > 0 ? left.slice(0, c) : '';
+  const key = normalizeAr(c > 0 ? left.slice(c + 1) : left);
+  const k = scope ? `${scope}:${key}` : key;
+  enMap.set(k, [...(enMap.get(k) || []), ...line.slice(i + 1).split('|').map((x) => x.trim()).filter(Boolean)]);
+}
+
+function prompt(id, text, ...raws) {
+  const entries = [];
+  const owner = new Map(); // normalized name -> entry
+  for (const line of raws.join('\n').split('\n').map((l) => l.trim()).filter(Boolean)) {
+    const [names, tier, region] = line.split(':');
+    const list = names.split('|').map((n) => n.trim()).filter(Boolean);
+    const own = list.map(normalizeAr);
+    const en = own.map((k) => enMap.get(`${id}:${k}`)).find(Boolean) || own.map((k) => enMap.get(k)).find(Boolean);
+    if (en) list.push(...en);
+    const keys = list.map(normalizeAr);
+    let e = keys.map((k) => owner.get(k)).find(Boolean);
+    if (!e) {
+      e = { id: `${id}-${entries.length}`, names: [], tier: Number(tier) || 2, region };
+      entries.push(e);
+    }
+    list.forEach((n, j) => {
+      const k = keys[j];
+      if (!k || owner.has(k)) return;
+      owner.set(k, e);
+      e.names.push(n);
     });
+  }
   return { id, text, entries };
 }
 
@@ -622,60 +649,57 @@ const items = `
 
 export const CATEGORIES = [
   {
-    id: 'movies',
-    title: 'الأفلام والمسلسلات العربية',
-    prompts: [
-      prompt('movies-series', 'اذكر مسلسلاً عربياً', series),
-      prompt('movies-films', 'اذكر فيلماً عربياً', films),
-      prompt('movies-actors', 'اذكر ممثلاً أو ممثلة من العالم العربي', actors),
-    ],
-  },
-  {
     id: 'food',
-    title: 'الأكلات والمشروبات العربية',
+    title: 'الأكل والمشروبات',
     prompts: [
-      prompt('food-dishes', 'اذكر أكلة عربية', dishes),
-      prompt('food-sweets', 'اذكر حلوى عربية', sweets),
-      prompt('food-drinks', 'اذكر مشروباً عربياً', drinks),
+      prompt('food-dishes', 'اذكر أكلة من أي مطبخ في العالم', glob.worldDishes, dishes),
+      prompt('food-sweets', 'اذكر حلى أو حلوى', glob.worldSweets, sweets),
+      prompt('food-drinks', 'اذكر مشروباً', glob.worldDrinks, drinks),
+      prompt('food-fruits', 'اذكر فاكهة أو خضار', glob.fruitsVeg),
     ],
   },
   {
     id: 'animals',
-    title: 'الحيوانات والطيور العربية',
+    title: 'الحيوانات',
     prompts: [
-      prompt('animals-mammals', 'اذكر حيواناً ثديياً من البيئة العربية', mammals),
-      prompt('animals-birds', 'اذكر طائراً من البيئة العربية', birds),
-      prompt('animals-reptiles', 'اذكر زاحفاً أو حشرة من البيئة العربية', reptiles),
-      prompt('animals-sea', 'اذكر كائناً بحرياً من الخليج العربي أو البحر الأحمر', sea),
-    ],
-  },
-  {
-    id: 'culture',
-    title: 'الثقافة العامة العربية',
-    prompts: [
-      prompt('culture-cities', 'اذكر مدينة عربية', cities),
-      prompt('culture-landmarks', 'اذكر معلماً سياحياً أو أثرياً في العالم العربي', landmarks),
-      prompt('culture-writers', 'اذكر شاعراً أو أديباً أو مفكراً عربياً', writers),
-      prompt('culture-items', 'اذكر شيئاً تجده في البيت العربي', items),
+      prompt('animals-mammals', 'اذكر حيواناً (ثديياً)', glob.worldAnimals, mammals),
+      prompt('animals-birds', 'اذكر طائراً', birds, glob.worldBirds),
+      prompt('animals-reptiles', 'اذكر زاحفاً أو حشرة أو برمائياً', reptiles, glob.worldBugs),
+      prompt('animals-sea', 'اذكر كائناً بحرياً', sea, glob.worldSea),
     ],
   },
   {
     id: 'geo',
     title: 'الجغرافيا',
     prompts: [
-      prompt('geo-countries', 'اذكر دولة من دول العالم', more.countries),
-      prompt('geo-capitals', 'اذكر عاصمة دولة', more.capitals),
+      prompt('geo-countries', 'اذكر دولة من دول العالم', more.countries, glob.moreCountries),
+      prompt('geo-capitals', 'اذكر عاصمة دولة', more.capitals, glob.moreCapitals),
       prompt('geo-nature', 'اذكر نهراً أو بحراً أو محيطاً أو جبلاً أو صحراء', more.nature),
-      prompt('geo-cities', 'اذكر مدينة مشهورة في العالم', more.worldCities),
+      prompt('geo-cities', 'اذكر مدينة في العالم', more.worldCities, cities),
+      prompt('geo-landmarks', 'اذكر معلماً سياحياً أو أثرياً في العالم', glob.worldLandmarks, landmarks),
+    ],
+  },
+  {
+    id: 'culture',
+    title: 'ثقافة عامة',
+    prompts: [
+      prompt('culture-people', 'اذكر شخصية مشهورة: عالم أو مخترع أو أديب أو قائد تاريخي', glob.famousPeople, writers),
+      prompt('culture-items', 'اذكر شيئاً تجده في البيت', glob.houseItems, items),
+      prompt('culture-jobs', 'اذكر مهنة أو وظيفة', glob.jobs),
+      prompt('culture-body', 'اذكر عضواً أو جزءاً من جسم الإنسان', glob.bodyParts),
+      prompt('culture-languages', 'اذكر لغة', glob.languages),
+      prompt('culture-instruments', 'اذكر آلة موسيقية', glob.instruments),
     ],
   },
   {
     id: 'general',
-    title: 'معلومات عامة',
+    title: 'رياضة وتقنية وماركات',
     prompts: [
+      prompt('gen-sports', 'اذكر رياضة', glob.sports),
       prompt('gen-football', 'اذكر لاعب كرة قدم مشهوراً', more.footballers),
       prompt('gen-clubs', 'اذكر نادياً أو منتخباً في كرة القدم', more.clubs),
       prompt('gen-cars', 'اذكر ماركة سيارات', more.cars),
+      prompt('gen-brands', 'اذكر ماركة أو علامة تجارية مشهورة (غير السيارات)', glob.brands),
       prompt('gen-tech', 'اذكر تطبيقاً أو شركة أو لعبة إلكترونية', more.tech),
       prompt('gen-science', 'اذكر كوكباً أو عنصراً كيميائياً', more.science),
     ],
@@ -686,9 +710,18 @@ export const CATEGORIES = [
     prompts: [
       prompt('world-films', 'اذكر فيلماً أجنبياً مشهوراً', more.worldFilms),
       prompt('world-series', 'اذكر مسلسلاً أجنبياً', more.worldSeries),
-      prompt('world-turkish', 'اذكر مسلسلاً تركياً أو كورياً مدبلجاً', more.turkishKorean),
+      prompt('world-turkish', 'اذكر مسلسلاً تركياً أو كورياً', more.turkishKorean),
       prompt('world-cartoons', 'اذكر شخصية كرتونية أو أنمي', more.cartoons),
       prompt('world-actors', 'اذكر ممثلاً أو ممثلة عالمية', more.worldActors),
+    ],
+  },
+  {
+    id: 'movies',
+    title: 'أفلام ومسلسلات عربية',
+    prompts: [
+      prompt('movies-series', 'اذكر مسلسلاً عربياً', series),
+      prompt('movies-films', 'اذكر فيلماً عربياً', films),
+      prompt('movies-actors', 'اذكر ممثلاً أو ممثلة عربية', actors),
     ],
   },
 ];

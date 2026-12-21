@@ -2,8 +2,10 @@ import { CATEGORIES } from './content.js';
 import { matchAnswer } from './normalize.js';
 
 export const MAX_PLAYERS = 10;
-export const START_LIVES = 2;
-export const MAX_LIVES = 4;
+export const START_LIVES = 3;
+export const MAX_LIVES = 5;
+export const TURN_MIN = 10;
+export const TURN_MAX = 90;
 export const POINTS = { 1: 10, 2: 20, 3: 35 };
 export const ROUND_BONUS = 50;
 const WARN_MS = 5000;
@@ -26,7 +28,7 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
     settings: {
       categories: chosen.length ? chosen : ids,
       rounds: clamp(settings.rounds, 1, 10, 3),
-      turnMax: clamp(settings.turnMax, 15, 60, 30),
+      turnMax: clamp(settings.turnMax, TURN_MIN, TURN_MAX, 30),
     },
     rng,
     bank,
@@ -40,6 +42,9 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
     used: [],
     usedNames: [],
     usedPromptIds: [],
+    promptNo: 0,
+    swapped: 0,
+    failed: {},
     turn: null,
     fuseEnd: null,
     last: null,
@@ -110,7 +115,7 @@ export function removePlayer(g, id, now = g.clock) {
   const left = alive(g);
   if (left.length <= 1) return endRound(g, 'last');
   if (wasHolder) {
-    g.turn = successor;
+    giveTurn(g, successor);
     passFuse(g, g.clock);
   }
 }
@@ -119,25 +124,40 @@ function pickPrompt(g) {
   const pool = g.bank
     .filter((c) => g.settings.categories.includes(c.id))
     .flatMap((c) => c.prompts.map((p) => ({ p, c })));
-  let fresh = pool.filter(({ p }) => !g.usedPromptIds.includes(p.id));
-  if (!fresh.length) { g.usedPromptIds = []; fresh = pool; }
+  const cur = g.prompt ? g.prompt.id : null;
+  let fresh = pool.filter(({ p }) => !g.usedPromptIds.includes(p.id) && p.id !== cur);
+  if (!fresh.length) { g.usedPromptIds = []; fresh = pool.filter(({ p }) => p.id !== cur); }
+  if (!fresh.length) fresh = pool;
   const { p, c } = fresh[Math.floor(g.rng() * fresh.length) % fresh.length];
   g.usedPromptIds.push(p.id);
   g.prompt = p;
   g.category = c;
+  g.promptNo++;
+  g.used = [];
+  g.usedNames = [];
+  g.failed = {};
+}
+
+// Hand the wolf to `id`. If that player failed on the current question (the wolf
+// howled on them) and the turn has come back round to them, the question changes.
+function giveTurn(g, id) {
+  g.turn = id;
+  if (id && g.prompt && g.failed[id] === g.prompt.id) {
+    pickPrompt(g);
+    g.swapped = g.promptNo;
+  }
 }
 
 function startRound(g, now) {
   g.roundNo++;
   g.clock = now;
   pickPrompt(g);
+  g.swapped = 0;
   for (const p of g.players) {
     p.spectator = false;
     p.alive = true;
     p.lives = START_LIVES;
   }
-  g.used = [];
-  g.usedNames = [];
   g.result = null;
   g.last = null;
   g.phase = 'round';
@@ -163,6 +183,7 @@ export function rematch(g) {
   g.phase = 'lobby';
   g.roundNo = 0;
   g.usedPromptIds = [];
+  g.failed = {};
   g.prompt = null;
   g.category = null;
   g.used = [];
@@ -206,7 +227,8 @@ function resolvePop(g, now) {
   if (eliminated) p.alive = false;
   g.last = { type: 'pop', by: p.id, eliminated, seq: g.seq + 1 };
   if (alive(g).length <= 1) return endRound(g, 'last');
-  g.turn = nextAliveAfter(g, p.id);
+  if (!eliminated && g.prompt) g.failed[p.id] = g.prompt.id;
+  giveTurn(g, nextAliveAfter(g, p.id));
   g.fuseEnd = now + newFuseMs(g);
   bump(g);
 }
@@ -230,7 +252,7 @@ export function submit(g, id, text, now) {
     return { ok: false, reason: 'popped' };
   }
   if (g.turn !== id) return { ok: false, reason: 'not_turn' };
-  const entry = matchAnswer(text, g.prompt.entries);
+  const entry = matchAnswer(text, g.prompt.entries, g.used);
   if (!entry) return reject(g, id, 'unknown');
   if (g.used.includes(entry.id)) return reject(g, id, 'duplicate');
   const p = player(g, id);
@@ -245,7 +267,7 @@ export function submit(g, id, text, now) {
     endRound(g, 'bank');
   } else {
     passFuse(g, now);
-    g.turn = nextAliveAfter(g, id);
+    giveTurn(g, nextAliveAfter(g, id));
     bump(g);
   }
   return { ok: true, points, lifeGained, tier: entry.tier, name: entry.names[0] };
@@ -264,7 +286,7 @@ export function publicState(g) {
     settings: { ...g.settings },
     maxPlayers: MAX_PLAYERS,
     round: g.roundNo
-      ? { no: g.roundNo, total: g.settings.rounds, prompt: g.prompt.text, category: g.category.title }
+      ? { no: g.roundNo, total: g.settings.rounds, prompt: g.prompt.text, category: g.category.title, pno: g.promptNo, swapped: g.swapped || 0 }
       : null,
     players: g.players.map((p) => ({
       id: p.id, nick: p.nick, avatar: p.avatar, lives: p.lives, score: p.score,
@@ -295,7 +317,7 @@ export function configure(g, s = {}) {
     if (chosen.length) g.settings.categories = chosen;
   }
   if (s.rounds != null) g.settings.rounds = clamp(s.rounds, 1, 10, g.settings.rounds);
-  if (s.turnMax != null) g.settings.turnMax = clamp(s.turnMax, 15, 60, g.settings.turnMax);
+  if (s.turnMax != null) g.settings.turnMax = clamp(s.turnMax, TURN_MIN, TURN_MAX, g.settings.turnMax);
   bump(g);
   return true;
 }
@@ -315,7 +337,7 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   if (st.round) {
     for (const c of bank) {
       const p = c.prompts.find((x) => x.text === st.round.prompt && c.title === st.round.category);
-      if (p) { g.prompt = p; g.category = c; g.usedPromptIds = [p.id]; }
+      if (p) { g.prompt = p; g.category = c; g.usedPromptIds = [p.id]; g.promptNo = st.round.pno || 0; g.swapped = st.round.swapped || 0; }
     }
     if (g.prompt) {
       g.usedNames = (st.used || []).slice();

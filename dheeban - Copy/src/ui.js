@@ -1,5 +1,5 @@
 import { createNet } from './net.js';
-import { ROUND_BONUS } from './engine.js';
+import { ROUND_BONUS, START_LIVES, TURN_MIN, TURN_MAX } from './engine.js';
 import { CATEGORIES } from './content.js';
 import { sounds, isMuted, setMuted, unlock } from './audio.js';
 import { dailyKey, dailyPrompts, judge, dailyStreak, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
@@ -39,7 +39,7 @@ const T = {
   dailyShort: 'سبعة أسئلة عامة جديدة كل يوم. العب وحدك الآن.',
   dailyDesc: 'سبعة أسئلة عامة جديدة كل يوم، ونفسها لكل اللاعبين.',
   dailyRules: [
-    'لكل سؤال ٢٥ ثانية. اذكر أكثر عدد ممكن من الإجابات.',
+    'لكل سؤال ٢٥ ثانية. اذكر أكثر عدد ممكن من الإجابات، بالعربي أو بالإنجليزي.',
     'الإجابة الشائعة ١٠ نقاط، والمتوسطة ٢٠، والنادرة ٣٥.',
     'لا تكرر إجابة قلتها في نفس السؤال.',
   ],
@@ -78,7 +78,12 @@ const T = {
   settings: 'إعدادات اللعبة',
   categories: 'الفئات',
   rounds: 'عدد الجولات',
-  speed: 'سرعة اللعب',
+  speed: 'مدة الإجابة',
+  speedHint: 'أقصى وقت للفتيل قبل ما يعوي الذئب، ويختاره المضيف.',
+  secs: (n) => `${nf(n)} ثانية`,
+  newQ: 'سؤال جديد! الدور رجع لمن غلط',
+  rarity: 'ندرة الإجابة',
+  tiers: { 1: 'شائعة', 2: 'متوسطة', 3: 'نادرة جداً' },
   start: 'ابدأ اللعبة',
   need2: 'تحتاج لاعبَين على الأقل لبدء اللعبة.',
   hostWaits: 'بانتظار المضيف ليبدأ اللعبة.',
@@ -90,7 +95,7 @@ const T = {
   yourTurn: 'دورك! اذكر إجابتك',
   turnOf: (n) => `دور ${n}`,
   spectator: 'أنت متفرج. ستنضم في الجولة القادمة.',
-  answerPh: 'اكتب إجابتك هنا',
+  answerPh: 'اكتب إجابتك (عربي أو English)',
   answerLabel: 'إجابتك',
   send: 'إرسال',
   usedTitle: 'قيلت سابقاً',
@@ -111,7 +116,6 @@ const T = {
   points: 'نقطة',
   rematch: 'إعادة اللعب',
   hostRematch: 'بانتظار المضيف لإعادة اللعب.',
-  speeds: { 20: 'سريع', 30: 'عادي', 45: 'مريح' },
   less: 'أقل',
   more: 'أكثر',
 };
@@ -120,7 +124,7 @@ const AVATARS = [
   ['🐺', 'ذئب'], ['🦅', 'صقر'], ['🐪', 'جمل'], ['🦌', 'مها'], ['🐎', 'خيل أصيلة'], ['🦊', 'فنك'],
   ['🦉', 'بومة'], ['🌙', 'هلال'], ['☕', 'دلّة'], ['🌴', 'نخلة'], ['🦂', 'عقرب'], ['🏜️', 'صحراء'],
 ];
-const SPEEDS = [20, 30, 45];
+const TURN_STEP = 5;
 
 // ---------- tiny DOM helpers (text always goes through textContent) ----------
 function h(tag, attrs, ...kids) {
@@ -167,6 +171,7 @@ let view = null;
 let screenKey = '';
 let roomKey = '';
 let seenLast = -1;
+let seenSwap = 0;
 let celebrated = '';
 let wasMyTurn = false;
 let warnTimer = null;
@@ -202,7 +207,7 @@ function topbar(inRoom, onLeave = () => leaveRoom(), leaveLabel = T.leave) {
 }
 
 function lifeDots(lives) {
-  const total = Math.max(2, lives);
+  const total = Math.max(START_LIVES, lives);
   const box = h('span', { class: 'lives', role: 'img', 'aria-label': `${T.livesWord} ${nf(Math.max(0, lives))}` });
   for (let i = 0; i < total; i++) box.append(h('span', { class: i < lives ? 'life' : 'life lost' }));
   return box;
@@ -252,6 +257,31 @@ function flashScreen() {
   const f = h('div', { class: 'flash', 'aria-hidden': 'true' });
   document.body.append(f);
   setTimeout(() => f.remove(), 700);
+}
+
+// Rarity bar under the answer: fills further the rarer the answer was.
+function rarityMeter() {
+  const fill = h('i');
+  const label = h('span', { class: 'rarity-label' });
+  const box = h('div', { class: 'rarity', hidden: true, role: 'img', 'aria-label': T.rarity },
+    h('div', { class: 'rarity-head' }, h('span', { class: 'muted small' }, T.rarity), label),
+    h('div', { class: 'rarity-track' }, fill, h('b', { class: 'tick t1' }), h('b', { class: 'tick t2' })));
+  let timer = null;
+  box.show = (tier) => {
+    const pct = { 1: 34, 2: 67, 3: 100 }[tier] || 0;
+    box.hidden = false;
+    box.className = `rarity tier${tier}`;
+    box.setAttribute('aria-label', `${T.rarity}: ${T.tiers[tier] || ''}`);
+    label.textContent = T.tiers[tier] || '';
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
+    void fill.offsetWidth;
+    fill.style.transition = '';
+    fill.style.width = `${pct}%`;
+    clearTimeout(timer);
+    timer = setTimeout(() => { box.hidden = true; }, 4200);
+  };
+  return box;
 }
 
 // ---------- home ----------
@@ -399,9 +429,13 @@ function lobbyScreen(v) {
       h('button', { type: 'button', 'aria-label': T.less, disabled: s.settings.rounds <= 1, onclick: () => apply({ rounds: s.settings.rounds - 1 }) }, '−'),
       h('output', null, nf(s.settings.rounds)),
       h('button', { type: 'button', 'aria-label': T.more, disabled: s.settings.rounds >= 10, onclick: () => apply({ rounds: s.settings.rounds + 1 }) }, '+'));
-    const speeds = h('div', { class: 'chips' }, SPEEDS.map((t) => h('button', {
-      class: 'chip', type: 'button', 'aria-pressed': String(s.settings.turnMax === t), onclick: () => apply({ turnMax: t }),
-    }, T.speeds[t])));
+    const tm = s.settings.turnMax;
+    const speeds = h('div', { class: 'stack' },
+      h('div', { class: 'stepper' },
+        h('button', { type: 'button', 'aria-label': T.less, disabled: tm <= TURN_MIN, onclick: () => apply({ turnMax: Math.max(TURN_MIN, tm - TURN_STEP) }) }, '−'),
+        h('output', null, T.secs(tm)),
+        h('button', { type: 'button', 'aria-label': T.more, disabled: tm >= TURN_MAX, onclick: () => apply({ turnMax: Math.min(TURN_MAX, tm + TURN_STEP) }) }, '+')),
+      h('span', { class: 'muted small' }, T.speedHint));
     settingsNode = h('section', { class: 'card' },
       h('h2', null, T.settings),
       h('div', { class: 'setting' }, h('span', null, T.categories), chips),
@@ -413,7 +447,7 @@ function lobbyScreen(v) {
       h('h2', null, T.settings),
       h('p', null, `${T.categories}: ${titles}`),
       h('p', null, `${T.rounds}: ${nf(s.settings.rounds)}`),
-      h('p', null, `${T.speed}: ${T.speeds[s.settings.turnMax] || nf(s.settings.turnMax)}`));
+      h('p', null, `${T.speed}: ${T.secs(s.settings.turnMax)}`));
   }
 
   const ready = s.players.length >= 2;
@@ -457,6 +491,7 @@ function gameScreen(v) {
     net.sendAnswer(t);
   });
   r.toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+  r.rarity = rarityMeter();
   r.players = h('ul', { class: 'players' });
   r.used = h('div', { class: 'used' });
   r.overlay = h('div', { class: 'overlay', hidden: true });
@@ -465,7 +500,7 @@ function gameScreen(v) {
     topbar(true),
     h('div', { class: 'game-grid' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'stage' }, r.moon, r.form, r.toast),
+        h('div', { class: 'stage' }, r.moon, r.form, r.toast, r.rarity),
         h('section', null, h('h3', { class: 'section-title' }, T.usedTitle), r.used)),
       h('section', { class: 'game-side' }, h('h3', { class: 'section-title' }, T.lobbyPlayers), r.players)),
     r.overlay);
@@ -493,6 +528,7 @@ function onLast(v, last) {
     if (mine) { G.input.value = ''; (last.tier === 3 ? sounds.rare : sounds.correct)(); if (last.tier === 3) confetti(24); }
     else sounds.pass();
     toast(`${T.ok(last.name, last.points)}${last.lifeGained ? ` — ${T.rare}` : ''}`, 'ok');
+    G.rarity.show(last.tier);
   } else if (last.type === 'reject') {
     if (!mine) return;
     sounds.wrong();
@@ -545,6 +581,11 @@ function handleEvents(v) {
   const s = v.state;
   setWarn(!!s.warn && s.phase === 'round' && v.status !== 'migrating');
   if (s.last && s.last.seq !== seenLast) { seenLast = s.last.seq; onLast(v, s.last); }
+  if (s.phase === 'round' && s.round && s.round.swapped && s.round.swapped !== seenSwap) {
+    seenSwap = s.round.swapped;
+    setTimeout(() => toast(T.newQ, 'info'), 900);
+    if (G) { G.moon.classList.remove('swap'); void G.moon.offsetWidth; G.moon.classList.add('swap'); }
+  }
   if (s.phase === 'between') {
     const key = `${v.code}:r${s.round.no}`;
     if (celebrated !== key) {
@@ -605,6 +646,7 @@ function onView(v) {
   if (roomKey !== v.code) {
     roomKey = v.code;
     seenLast = s.last ? s.last.seq : -1;
+    seenSwap = s.round ? s.round.swapped || 0 : 0;
     celebrated = '';
     wasMyTurn = false;
     setHash(v.code);
@@ -729,6 +771,7 @@ function dailyScreen(p) {
   });
   r.form = h('form', { class: 'answer-form' }, r.input, h('button', { class: 'btn', type: 'submit' }, T.send));
   r.toast = h('p', { class: 'toast', role: 'status', 'aria-live': 'polite' });
+  r.rarity = rarityMeter();
   r.chips = h('div', { class: 'used' });
   r.score = h('div', { class: 'big-score small-score' });
   r.steps = h('ol', { class: 'steps' });
@@ -746,6 +789,7 @@ function dailyScreen(p) {
       (res.tier === 3 ? sounds.rare : sounds.correct)();
       if (res.tier === 3) confetti(20);
       dailyToast(`${res.name} +${nf(res.points)}${res.tier === 3 ? ` ${T.rare2}` : ''}`, 'ok');
+      r.rarity.show(res.tier);
       paintDaily();
     } else if (res.reason !== 'empty') {
       sounds.wrong();
@@ -762,7 +806,7 @@ function dailyScreen(p) {
     topbar(true, exitDaily, T.back),
     h('div', { class: 'game-grid' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'stage' }, r.moon, r.form, r.toast),
+        h('div', { class: 'stage' }, r.moon, r.form, r.toast, r.rarity),
         h('section', null, h('h3', { class: 'section-title' }, T.answeredTitle), r.chips),
         r.next),
       h('section', { class: 'game-side card' },
