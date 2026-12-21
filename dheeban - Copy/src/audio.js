@@ -59,6 +59,14 @@ export const sounds = {
   pass() { tone(330, 0, 0.08, { type: 'square', gain: 0.045 }); },
   turn() { tone(660, 0, 0.09, { type: 'triangle', gain: 0.09 }); tone(880, 0.09, 0.12, { type: 'triangle', gain: 0.09 }); },
   tick() { tone(1250, 0, 0.05, { type: 'square', gain: 0.05 }); },
+  // Rising growl for each warning stage (1 = first warning, 5 = about to howl).
+  warn(level) {
+    const f = 220 + level * 90;
+    tone(f, 0, 0.18, { type: 'sawtooth', gain: 0.05 + level * 0.012, slide: 40 });
+    if (level >= 3) tone(f * 1.5, 0.12, 0.16, { type: 'square', gain: 0.04 });
+    if (level >= 5) tone(f * 2, 0.24, 0.22, { type: 'sawtooth', gain: 0.06, slide: 120 });
+  },
+  beat(level) { tone(140 + level * 30, 0, 0.07, { type: 'triangle', gain: 0.05 + level * 0.01 }); },
   pop() { burst(0, 0.4, 0.3); tone(120, 0, 0.45, { type: 'sawtooth', gain: 0.14, slide: -80 }); },
   win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.26, { type: 'triangle' })); },
   join() { tone(740, 0, 0.07, { gain: 0.07 }); },

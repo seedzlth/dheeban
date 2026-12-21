@@ -111,6 +111,7 @@ const T = {
   usedTitle: 'قيلت سابقاً',
   usedEmpty: 'لم يُذكر شيء بعد.',
   warn: 'الذئب يوشك أن يعوي!',
+  stage: { 1: 'الذئب صحا…', 2: 'الذئب بدأ يزمجر', 3: 'انتبه! الوقت ينقص', 4: 'الذئب معصّب! أسرع', 5: 'الذئب بيعوي الحين!' },
   ok: (n, pts) => `${n} +${nf(pts)}`,
   rare: 'إجابة نادرة! حياة إضافية',
   unknown: 'هذه الإجابة ليست في القائمة.',
@@ -181,6 +182,7 @@ let screenKey = '';
 let roomKey = '';
 let seenLast = -1;
 let seenWait = -1;
+let seenSeq = -1;
 let lastHolder = null;
 let celebrated = '';
 let wasMyTurn = false;
@@ -514,7 +516,10 @@ function gameScreen(v) {
   r.turn = h('p', { class: 'turn' });
   r.wolf = wolf('moon-wolf');
   r.count = h('div', { class: 'countdown', hidden: true, 'aria-live': 'assertive' });
-  r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn, r.wolf, r.count);
+  r.alarm = h('p', { class: 'alarm', 'aria-live': 'polite' });
+  r.fuse = h('i');
+  r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn,
+    h('div', { class: 'wolf-stage' }, r.wolf), r.alarm, h('div', { class: 'fuse-line', 'aria-hidden': 'true' }, r.fuse), r.count);
   r.input = h('input', {
     class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
     spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
@@ -552,13 +557,15 @@ function toast(text, kind) {
   toastTimer = setTimeout(() => { if (G) G.toast.textContent = ''; }, 3200);
 }
 
-// The wolf swells the longer the current player holds it (like a puffer before it pops).
-// This says nothing about the hidden fuse: it only counts how long this turn has lasted.
-const SWELL = [1.2, 2.5, 3.9, 5.4, 7.1];
+// The wolf reacts to the time left on the fuse: five warning stages, each with its own
+// look, sound and message, and a fuse line under it that burns down.
+const STAGES = [15, 10, 7, 4, 2]; // seconds left at which each stage starts
+const BEAT_MS = [0, 0, 0, 900, 550, 280]; // heartbeat for the player holding the wolf
 let swellTimer = null;
-let heldFrom = 0;
+let fuseAt = 0;
 let freezeTo = 0;
 let lastLevel = -1;
+let lastBeat = 0;
 function setWarn(on) {
   if (on && !swellTimer) swellTimer = setInterval(swellTick, 100);
   if (!on && swellTimer) { clearInterval(swellTimer); swellTimer = null; lastLevel = -1; if (G) { G.moon.dataset.level = '0'; G.count.hidden = true; } }
@@ -566,27 +573,34 @@ function setWarn(on) {
 function swellTick() {
   if (!G || !view || !view.state) return;
   const now = Date.now();
+  const st = view.state;
   const frozen = now < freezeTo;
-  if (frozen && view.state.wait && view.state.wait.kind === 'countdown') {
+  if (frozen && st.wait && st.wait.kind === 'countdown') {
     G.count.hidden = false;
     G.count.textContent = nf(Math.ceil((freezeTo - now) / 1000));
-  } else if (frozen) {
-    G.count.hidden = false;
-    G.count.textContent = '';
   } else {
-    G.count.hidden = true;
+    G.count.hidden = !frozen;
+    if (frozen) G.count.textContent = '';
   }
-  G.input.disabled = frozen || view.state.turn !== view.me;
+  const mine = st.turn === view.me;
+  G.input.disabled = frozen || !mine;
   G.send.disabled = G.input.disabled;
-  const held = frozen ? 0 : (now - Math.max(heldFrom, freezeTo)) / 1000;
+  const left = Math.max(0, fuseAt - now) / 1000;
+  const max = (st.settings && st.settings.turnMax) || 30;
+  G.fuse.style.width = `${Math.min(100, (Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000 / max) * 100)}%`;
   let level = 0;
-  for (const t of SWELL) if (held >= t) level++;
+  if (!frozen) for (const t of STAGES) if (left <= t) level++;
   if (level !== lastLevel) {
+    const rising = level > lastLevel && lastLevel >= 0;
     lastLevel = level;
     G.moon.dataset.level = String(level);
-    if (level === 5 && view.state.turn === view.me) G.turn.textContent = T.warn;
+    G.alarm.textContent = level ? T.stage[level] : '';
+    if (rising && level) {
+      if (mine) sounds.warn(level);
+      G.alarm.classList.remove('flash-in'); void G.alarm.offsetWidth; G.alarm.classList.add('flash-in');
+    }
   }
-  if (level === 5 && view.state.turn === view.me && Math.floor(now / 500) !== Math.floor((now - 100) / 500)) sounds.tick();
+  if (mine && BEAT_MS[level] && now - lastBeat >= BEAT_MS[level]) { lastBeat = now; sounds.beat(level); }
 }
 
 function nickOf(s, id) { const p = s.players.find((x) => x.id === id); return p ? p.nick : ''; }
@@ -628,7 +642,7 @@ function patchGame(v) {
   G.cat.textContent = s.round.category;
   G.prompt.textContent = s.round.prompt;
   G.turn.textContent = !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
-  if (s.turn !== lastHolder) { lastHolder = s.turn; heldFrom = Date.now(); lastLevel = -1; }
+  if (s.turn !== lastHolder) { lastHolder = s.turn; lastLevel = -1; }
   G.input.disabled = !myTurn || Date.now() < freezeTo;
   if (!myTurn) G.input.value = '';
   G.send.disabled = G.input.disabled;
@@ -644,10 +658,10 @@ function patchGame(v) {
 function handleEvents(v) {
   const s = v.state;
   setWarn(s.phase === 'round' && v.status !== 'migrating');
+  if (s.seq !== seenSeq) { seenSeq = s.seq; if (s.fuseLeft != null) fuseAt = Date.now() + s.fuseLeft; }
   if (s.wait && s.wait.seq !== seenWait) {
     seenWait = s.wait.seq;
     freezeTo = Date.now() + s.wait.ms;
-    heldFrom = freezeTo;
     if (s.wait.kind !== 'countdown') setTimeout(() => toast(s.wait.kind === 'pop' ? T.qPop : T.qCleared, 'info'), s.wait.kind === 'pop' ? 1100 : 0);
     if (G) { G.moon.classList.remove('swap'); void G.moon.offsetWidth; G.moon.classList.add('swap'); }
   }

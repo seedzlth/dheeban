@@ -362,14 +362,28 @@ button, input { font: inherit; color: inherit; }
 .player .pmeter i.t2 { background: var(--gold); }
 .player .pmeter i.t3 { background: var(--alert); box-shadow: 0 0 8px rgba(255, 107, 74, 0.7); }
 
-/* ---------- the wolf swells the longer a turn lasts ---------- */
-.moon .moon-wolf { width: 64px; height: 64px; margin: 4px auto 0; display: block; transition: transform 0.35s cubic-bezier(.3,1.6,.5,1), filter 0.35s; }
-.moon[data-level="1"] .moon-wolf { transform: scale(1.12); }
-.moon[data-level="2"] .moon-wolf { transform: scale(1.26); }
-.moon[data-level="3"] .moon-wolf { transform: scale(1.42); filter: drop-shadow(0 0 6px rgba(244, 185, 66, 0.6)); }
-.moon[data-level="4"] .moon-wolf { transform: scale(1.6); filter: drop-shadow(0 0 10px rgba(255, 107, 74, 0.7)); }
-.moon[data-level="5"] .moon-wolf { transform: scale(1.8); filter: drop-shadow(0 0 14px rgba(255, 107, 74, 0.9)); animation: shake 0.4s linear infinite; }
-.moon[data-level="5"] { border-color: var(--alert); box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.3); }
-.moon[data-level="5"] .turn { color: var(--alert); }
+/* ---------- the wolf reacts to the time left ---------- */
+.moon .wolf-stage { height: 120px; display: grid; place-items: center; }
+.moon .moon-wolf { width: 64px; height: 64px; display: block; animation: breathe 2.6s ease-in-out infinite; transition: transform 0.35s cubic-bezier(.3,1.6,.5,1), filter 0.35s; }
+.moon[data-level="1"] .moon-wolf { transform: scale(1.12); animation-duration: 1.8s; }
+.moon[data-level="2"] .moon-wolf { transform: scale(1.28); filter: drop-shadow(0 0 6px rgba(244, 185, 66, 0.7)); animation: growl 0.9s ease-in-out infinite; }
+.moon[data-level="3"] .moon-wolf { transform: scale(1.45); filter: drop-shadow(0 0 10px rgba(255, 140, 60, 0.8)) saturate(1.3); animation: growl 0.6s ease-in-out infinite; }
+.moon[data-level="4"] .moon-wolf { transform: scale(1.65); filter: drop-shadow(0 0 14px rgba(255, 107, 74, 0.9)) saturate(1.5) hue-rotate(-12deg); animation: rage 0.35s linear infinite; }
+.moon[data-level="5"] .moon-wolf { transform: scale(1.85); filter: drop-shadow(0 0 20px rgba(255, 60, 40, 1)) saturate(1.8) hue-rotate(-22deg); animation: rage 0.18s linear infinite; }
+@keyframes breathe { 50% { translate: 0 -3px; } }
+@keyframes growl { 25% { rotate: -4deg; } 75% { rotate: 4deg; } }
+@keyframes rage { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: -3px 1px; rotate: -6deg; } 75% { translate: 3px -1px; rotate: 6deg; } }
+.moon[data-level="3"] { border-color: var(--gold); }
+.moon[data-level="4"] { border-color: var(--alert); box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.25); }
+.moon[data-level="5"] { border-color: var(--alert); box-shadow: 0 0 0 4px rgba(255, 107, 74, 0.45), 0 0 40px rgba(255, 107, 74, 0.35); animation: alarm-bg 0.5s ease-in-out infinite; }
+@keyframes alarm-bg { 50% { box-shadow: 0 0 0 6px rgba(255, 107, 74, 0.2), 0 0 60px rgba(255, 107, 74, 0.5); } }
+.moon .alarm { min-height: 1.6em; margin: 4px 0 8px; font-weight: 700; color: var(--gold); }
+.moon[data-level="4"] .alarm, .moon[data-level="5"] .alarm { color: var(--alert); }
+.moon .alarm.flash-in { animation: pop-in 0.35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.moon .fuse-line { height: 6px; border-radius: 999px; background: var(--night); overflow: hidden; margin-inline: 10%; }
+.moon .fuse-line i { display: block; height: 100%; width: 100%; margin-inline-start: auto; background: linear-gradient(90deg, var(--alert), var(--gold)); transition: width 0.1s linear; }
+.moon[data-level="5"] .fuse-line i { background: var(--alert); }
+@media (prefers-reduced-motion: reduce) { .moon .moon-wolf, .moon[data-level] .moon-wolf, .moon[data-level="5"] { animation: none; } }
 .moon .countdown { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 17, 40, 0.72); font-size: 4rem; font-weight: 700; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .moon .moon-wolf { transition: none; } .moon[data-level="5"] .moon-wolf { animation: none; } }

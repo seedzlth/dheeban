@@ -306,6 +306,7 @@ export function publicState(g) {
     used: g.usedNames.slice(),
     last: g.last,
     wait: g.wait,
+    fuseLeft: g.phase === 'round' && g.fuseEnd != null ? Math.max(0, g.fuseEnd - g.clock) : null,
     result: g.result,
     ranking: null,
   };
