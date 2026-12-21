@@ -43,7 +43,8 @@ const meta = `<meta charset="utf-8">
 <meta property="og:image" content="__ORIGIN__/logo.png">
 <meta property="og:url" content="__ORIGIN__/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="/icon.svg">`;
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<!--ANALYTICS-->`;
 mkdirSync('public', { recursive: true });
 writeFileSync('public/index.html', `<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n${meta}\n${headPart}</head>\n<body>\n${bodyPart}</body>\n</html>\n`);
 

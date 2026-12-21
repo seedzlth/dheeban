@@ -4,6 +4,7 @@ import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Server } from 'socket.io';
 
 const ROOM_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
@@ -16,6 +17,61 @@ const MAX_SOCKETS_PER_IP = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 const byteLen = (o) => Buffer.byteLength(JSON.stringify(o));
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const clientIp = (headers, fallback) => {
+  const fwd = headers['x-forwarded-for'];
+  return (typeof fwd === 'string' && fwd.split(',')[0].trim()) || fallback || '?';
+};
+
+// Analytics snippet, switched on by environment variables set in Render (no code change needed):
+// CF_ANALYTICS_TOKEN = the token Cloudflare Web Analytics gives, GA_ID = a Google Analytics id (G-XXXX).
+function analyticsTags(env) {
+  const tags = [];
+  const cf = (env.CF_ANALYTICS_TOKEN || '').trim();
+  if (/^[a-f0-9]{32}$/i.test(cf)) {
+    tags.push(`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${cf}"}'></script>`);
+  }
+  const ga = (env.GA_ID || '').trim();
+  if (/^G-[A-Z0-9]{4,20}$/.test(ga)) {
+    tags.push(`<script async src="https://www.googletagmanager.com/gtag/js?id=${ga}"></script>`,
+      `<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga}');</script>`);
+  }
+  return tags.join('\n');
+}
+
+// In-memory counters. They reset when the server restarts (the free Render plan sleeps when idle).
+function createStats() {
+  const days = []; // newest first, at most 7
+  const today = () => {
+    const key = new Date().toISOString().slice(0, 10);
+    if (!days.length || days[0].day !== key) {
+      days.unshift({ day: key, salt: Math.random().toString(36).slice(2), visitors: new Set(), views: 0, games: 0, peak: 0 });
+      days.length = Math.min(days.length, 7);
+    }
+    return days[0];
+  };
+  return {
+    view(ip) {
+      const d = today();
+      d.views += 1;
+      // Only a salted, shortened hash is kept: enough to count distinct visitors, not to identify anyone.
+      if (d.visitors.size < 200000) d.visitors.add(createHash('sha256').update(d.salt + ip).digest('base64').slice(0, 12));
+    },
+    game() { today().games += 1; },
+    online(n) { const d = today(); if (n > d.peak) d.peak = n; },
+    days() { today(); return days.map((d) => ({ day: d.day, visitors: d.visitors.size, views: d.views, games: d.games, peak: d.peak })); },
+  };
+}
+
+function statsPage(online, since, days) {
+  const rows = days.map((d) => `<tr><td>${esc(d.day)}</td><td>${d.visitors}</td><td>${d.views}</td><td>${d.games}</td><td>${d.peak}</td></tr>`).join('');
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>إحصائيات ذيبان</title><style>body{font:16px system-ui;background:#0A1128;color:#eee;margin:0;padding:24px}h1{color:#F4B942}.big{font-size:56px;color:#2FD1C0;margin:0}
+table{border-collapse:collapse;width:100%;max-width:640px;margin-top:16px}td,th{border:1px solid #2B3C73;padding:8px;text-align:center}th{background:#111B3D}.muted{color:#9aa}</style></head><body>
+<h1>إحصائيات ذيبان</h1><p class="muted">متصل الحين</p><p class="big">${online}</p>
+<table><tr><th>اليوم (UTC)</th><th>زوار</th><th>مرات فتح الصفحة</th><th>ألعاب بدأت</th><th>أعلى عدد متصل</th></tr>${rows}</table>
+<p class="muted">الأرقام تبدأ من الصفر كل ما يعيد السيرفر تشغيله. آخر تشغيل: ${esc(since)} (UTC)</p></body></html>`;
+}
 const validName = (n) => n === '' || (typeof n === 'string' && ROOM_RE.test(n));
 
 function applyPatch(cur, patch) {
@@ -34,30 +90,53 @@ function applyPatch(cur, patch) {
   return JSON.parse(JSON.stringify(next));
 }
 
-export function startServer({ port = 3000, publicDir } = {}) {
+export function startServer({ port = 3000, publicDir, env = process.env } = {}) {
+  const stats = createStats();
+  const since = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const statsKey = (env.STATS_KEY || '').trim();
+  const analytics = analyticsTags(env);
+  let io = null;
   const dir = publicDir || join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
   const server = http.createServer((req, res) => {
     const path = (req.url || '/').split('?')[0];
     if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok'); return; }
+    if (path === '/stats') {
+      const given = Buffer.from(new URL(req.url, 'http://x').searchParams.get('key') || '');
+      const want = Buffer.from(statsKey);
+      if (!statsKey || given.length !== want.length || !timingSafeEqual(given, want)) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(statsPage(io ? io.of('/').sockets.size : 0, since, stats.days()));
+      return;
+    }
     const file = path === '/' ? 'index.html' : path.slice(1);
     if (!/^[a-zA-Z0-9._-]+$/.test(file) || !existsSync(join(dir, file))) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
     let body = readFileSync(join(dir, file));
     if (file === 'index.html') {
       const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0];
       const origin = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host || 'localhost'}`;
-      body = Buffer.from(body.toString('utf8').replaceAll('__ORIGIN__', origin.replace(/[^a-zA-Z0-9:/.\-_]/g, '')));
+      body = Buffer.from(body.toString('utf8').replaceAll('__ORIGIN__', origin.replace(/[^a-zA-Z0-9:/.\-_]/g, '')).replace('<!--ANALYTICS-->', () => analytics));
+      stats.view(clientIp(req.headers, req.socket.remoteAddress));
     }
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': file === 'index.html' ? 'no-cache' : 'public, max-age=86400' });
     res.end(body);
   });
-  const io = new Server(server, { maxHttpBufferSize: 16 * 1024, pingInterval: 10000, pingTimeout: 10000 });
+  io = new Server(server, { maxHttpBufferSize: 16 * 1024, pingInterval: 10000, pingTimeout: 10000 });
   const rooms = new Map(); // name -> Map(id -> presence)
   const perIp = new Map(); // ip -> open sockets
   const isEmpty = (p) => !p || Object.keys(p).length === 0;
+  const roomPhase = new Map(); // room name -> last game phase the host published (to count games)
+
+  // "Online now": everyone connected, sent to all only when the number changes.
+  let lastOnline = -1;
+  const onlineTimer = setInterval(() => {
+    const n = io.of('/').sockets.size;
+    stats.online(n);
+    if (n !== lastOnline) { lastOnline = n; io.emit('online', n); }
+  }, 5000);
+  onlineTimer.unref?.();
 
   io.use((socket, next) => {
-    const fwd = socket.handshake.headers['x-forwarded-for'];
-    const ip = (typeof fwd === 'string' && fwd.split(',')[0].trim()) || socket.handshake.address || '?';
+    const ip = clientIp(socket.handshake.headers, socket.handshake.address);
     const n = perIp.get(ip) || 0;
     if (n >= MAX_SOCKETS_PER_IP) return next(new Error('too-many-connections'));
     perIp.set(ip, n + 1);
@@ -67,6 +146,7 @@ export function startServer({ port = 3000, publicDir } = {}) {
 
   io.on('connection', (socket) => {
     const joined = new Set();
+    socket.emit('online', io.of('/').sockets.size);
     let tokens = 120;
     const refill = setInterval(() => { tokens = Math.min(120, tokens + 40); }, 1000);
     const allowed = () => (tokens-- > 0);
@@ -101,6 +181,11 @@ export function startServer({ port = 3000, publicDir } = {}) {
       const next = applyPatch(members.get(socket.id) || {}, msg.patch);
       if (!next) return;
       members.set(socket.id, next);
+      const ph = next.st && typeof next.st.phase === 'string' ? next.st.phase : null;
+      if (ph && msg.name !== '') {
+        if (ph === 'round' && roomPhase.get(msg.name) === 'lobby') stats.game();
+        roomPhase.set(msg.name, ph);
+      }
       socket.to(`r:${msg.name}`).emit('pres', { name: msg.name, peer: socket.id, presence: next });
     });
 
@@ -111,7 +196,7 @@ export function startServer({ port = 3000, publicDir } = {}) {
       const silent = members && isEmpty(members.get(socket.id));
       if (members) {
         members.delete(socket.id);
-        if (!members.size) rooms.delete(name);
+        if (!members.size) { rooms.delete(name); roomPhase.delete(name); }
       }
       if (!silent) io.to(`r:${name}`).emit('left', { name, peer: socket.id });
     }
@@ -129,7 +214,7 @@ export function startServer({ port = 3000, publicDir } = {}) {
       resolve({
         port: server.address().port,
         io,
-        close: () => new Promise((done) => { io.close(() => done()); server.closeAllConnections?.(); }),
+        close: () => new Promise((done) => { clearInterval(onlineTimer); io.close(() => done()); server.closeAllConnections?.(); }),
       });
     });
   });

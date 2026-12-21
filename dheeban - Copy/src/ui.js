@@ -13,6 +13,7 @@ const T = {
   nickPh: 'اكتب اسمك',
   avatarLabel: 'اختر شخصيتك',
   quickPlay: 'العب الحين',
+  online: (n) => (n <= 1 ? 'أنت المتصل الوحيد الحين، ادعُ ربعك!' : `${nf(n)} متصل الحين`),
   quickHint: 'يدخلك غرفة عامة فيها ناس ينتظرون، أو يفتح لك غرفة جديدة.',
   quickSearching: 'ندوّر لك على غرفة…',
   createPrivate: 'غرفة خاصة',
@@ -197,6 +198,7 @@ let profile = {
   avatar: store.get('dh-avatar') || AVATARS[0][0],
 };
 const home = {}; // refs to home screen elements
+let onlineCount = null; // people connected to the server right now (website only)
 let G = null;    // refs to game screen elements
 
 function mount(key, node) {
@@ -344,6 +346,7 @@ function homeScreen() {
   home.pub = h('button', { class: 'btn alt grow', type: 'button', onclick: () => begin('public') }, T.createPublic);
   home.joinBtn = h('button', { class: 'btn alt', type: 'button', onclick: () => begin('join', home.code.value) }, T.join);
   home.list = h('div', { class: 'public-list' });
+  home.online = h('p', { class: 'online-now', role: 'status' });
   home.info = h('p', { class: 'banner info' }, T.inviteInfo);
   home.info.hidden = !pendingCode;
 
@@ -371,6 +374,7 @@ function homeScreen() {
       home.error,
       home.quick,
       h('p', { class: 'muted small quick-hint' }, T.quickHint),
+      home.online,
       h('div', { class: 'row' }, home.priv, home.pub)),
     h('section', { class: 'card' },
       h('h2', null, T.joinTitle),
@@ -386,6 +390,13 @@ function paintHome() {
   const off = conn !== 'ok';
   for (const b of [home.quick, home.priv, home.pub, home.joinBtn]) b.disabled = off;
   home.quick.textContent = T.quickPlay;
+  paintOnline();
+}
+
+function paintOnline() {
+  if (!home.online) return;
+  home.online.hidden = onlineCount == null || conn !== 'ok';
+  if (!home.online.hidden) home.online.replaceChildren(h('span', { class: 'dot', 'aria-hidden': 'true' }), T.online(onlineCount));
 }
 
 function renderPublic(list) {
@@ -1004,6 +1015,7 @@ showHome();
   net = createNet(room);
   net.onState(onView);
   net.onPublic(renderPublic);
+  if (room && typeof room.onOnline === 'function') room.onOnline((n) => { onlineCount = n; paintOnline(); });
   conn = room ? 'ok' : 'offline';
   setStatus();
   paintHome();

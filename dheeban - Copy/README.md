@@ -58,3 +58,15 @@ npm start
 ## التعديل على اللعبة
 
 بعد تعديل أي ملف داخل `src/` شغّل `npm run build` لتحديث `public/index.html`. إضافة الأسئلة والفئات في `src/content.js` و `src/content-more.js`.
+
+## Visitor stats (Render environment variables)
+
+Set these in Render → the `dheeban` service → **Environment**. All are optional; nothing changes until one is set.
+
+| Variable | What it turns on |
+| --- | --- |
+| `STATS_KEY` | A private stats page at `/stats?key=<your key>`: online now, visitors, page views, games started and peak online per day (last 7 days). Counters reset when the server restarts. |
+| `CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics (the 32-character token from the snippet Cloudflare gives you). |
+| `GA_ID` | Google Analytics 4 (the `G-XXXXXXX` measurement id). |
+
+The home page also shows how many people are connected right now.

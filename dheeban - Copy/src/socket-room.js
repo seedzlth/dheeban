@@ -7,6 +7,13 @@ export function connectRoom(io, { url, timeoutMs = 8000, onReconnect, ...ioOpts 
     let me = null;
     let everConnected = false;
     let settled = false;
+    let online = null;
+    const onlineHandlers = new Set();
+    socket.on('online', (n) => {
+      if (!Number.isFinite(n)) return;
+      online = n;
+      for (const h of [...onlineHandlers]) h(n);
+    });
     const done = (v) => { if (!settled) { settled = true; resolve(v); } };
     const timer = setTimeout(() => { done(null); socket.close(); }, timeoutMs);
 
@@ -95,7 +102,8 @@ export function connectRoom(io, { url, timeoutMs = 8000, onReconnect, ...ioOpts 
       clearTimeout(timer);
       try {
         const lobby = await join('');
-        done({ ...lobby, join, close: () => socket.close() });
+        const onOnline = (h) => { onlineHandlers.add(h); if (online != null) queueMicrotask(() => h(online)); return () => onlineHandlers.delete(h); };
+        done({ ...lobby, join, onOnline, close: () => socket.close() });
       } catch { done(null); socket.close(); }
     });
     socket.on('connect_error', () => { /* the timeout reports failure; socket.io keeps retrying */ });
