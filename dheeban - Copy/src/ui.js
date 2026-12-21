@@ -108,7 +108,7 @@ const T = {
   yourTurn: 'دورك! اذكر إجابتك',
   turnOf: (n) => `دور ${n}`,
   spectator: 'أنت متفرج. ستنضم في الجولة القادمة.',
-  answerPh: 'اكتب إجابتك (عربي أو English)',
+  answerPh: 'إجابتك بالعربي أو English',
   answerLabel: 'إجابتك',
   send: 'إرسال',
   usedTitle: 'قيلت سابقاً',
