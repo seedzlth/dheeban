@@ -353,3 +353,23 @@ button, input { font: inherit; color: inherit; }
 .moon.swap { animation: swap-in 0.6s ease; }
 @keyframes swap-in { 0% { transform: scale(0.94); opacity: 0.4; } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rarity-track i { transition: none; } .moon.swap, .rarity.tier3 .rarity-track i { animation: none; } }
+
+/* ---------- points meter under each player ---------- */
+.player .pmeter { grid-column: 1 / -1; display: flex; height: 7px; border-radius: 999px; background: var(--night); border: 1px solid var(--line); overflow: hidden; margin-top: 4px; }
+.player .pmeter i { height: 100%; transition: width 0.6s ease; }
+.player .pmeter i.t0 { background: #3a4c80; }
+.player .pmeter i.t1 { background: var(--turq-deep); }
+.player .pmeter i.t2 { background: var(--gold); }
+.player .pmeter i.t3 { background: var(--alert); box-shadow: 0 0 8px rgba(255, 107, 74, 0.7); }
+
+/* ---------- the wolf swells the longer a turn lasts ---------- */
+.moon .moon-wolf { width: 64px; height: 64px; margin: 4px auto 0; display: block; transition: transform 0.35s cubic-bezier(.3,1.6,.5,1), filter 0.35s; }
+.moon[data-level="1"] .moon-wolf { transform: scale(1.12); }
+.moon[data-level="2"] .moon-wolf { transform: scale(1.26); }
+.moon[data-level="3"] .moon-wolf { transform: scale(1.42); filter: drop-shadow(0 0 6px rgba(244, 185, 66, 0.6)); }
+.moon[data-level="4"] .moon-wolf { transform: scale(1.6); filter: drop-shadow(0 0 10px rgba(255, 107, 74, 0.7)); }
+.moon[data-level="5"] .moon-wolf { transform: scale(1.8); filter: drop-shadow(0 0 14px rgba(255, 107, 74, 0.9)); animation: shake 0.4s linear infinite; }
+.moon[data-level="5"] { border-color: var(--alert); box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.3); }
+.moon[data-level="5"] .turn { color: var(--alert); }
+.moon .countdown { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 17, 40, 0.72); font-size: 4rem; font-weight: 700; color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .moon .moon-wolf { transition: none; } .moon[data-level="5"] .moon-wolf { animation: none; } }

@@ -1,5 +1,5 @@
 import { createNet } from './net.js';
-import { ROUND_BONUS, START_LIVES, TURN_MIN, TURN_MAX } from './engine.js';
+import { TURN_MIN, TURN_MAX, MAX_HEART_CAP, METER_STEP, MAX_METER_TARGET } from './engine.js';
 import { CATEGORIES } from './content.js';
 import { sounds, isMuted, setMuted, unlock } from './audio.js';
 import { dailyKey, dailyPrompts, judge, dailyStreak, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
@@ -77,11 +77,22 @@ const T = {
   lobbyPlayers: 'اللاعبون',
   settings: 'إعدادات اللعبة',
   categories: 'الفئات',
-  rounds: 'عدد الجولات',
+  livesSet: 'القلوب في البداية',
+  heartCap: 'أقصى عدد قلوب',
+  minTurn: 'أقل وقت للدور',
+  minTurnHint: 'لو مرّروا لك الذئب وما بقي إلا ثوانٍ قليلة، يرجع الوقت لهذا الحد.',
+  meterSet: 'نقاط القلب',
+  meterHint: 'كل إجابة تعبّي البار تحت اسمك (شائعة ١٠، متوسطة ٣٠، نادرة ٦٠). إذا امتلأ تاخذ قلب.',
+  perAnswer: (a, b) => `${nf(a)} من ${nf(b)} إجابات`,
+  countdown: 'استعدوا…',
+  spare: (n) => `${n} أخذ قلب إضافي ❤`,
+  qPop: 'سؤال جديد',
+  qCleared: 'اكتمل السؤال! سؤال جديد',
+  meterLabel: 'بار النقاط',
+  placeWord: (n) => `المركز ${nf(n)}`,
   speed: 'مدة الإجابة',
-  speedHint: 'أقصى وقت للفتيل قبل ما يعوي الذئب، ويختاره المضيف.',
+  speedHint: 'الفتيل مخفي: يعوي الذئب في وقت عشوائي بين ثلث هذه المدة وكاملها، والوقت الباقي ينتقل مع الذئب.',
   secs: (n) => `${nf(n)} ثانية`,
-  newQ: 'سؤال جديد! الدور رجع لمن غلط',
   rarity: 'ندرة الإجابة',
   tiers: { 1: 'شائعة', 2: 'متوسطة', 3: 'نادرة جداً' },
   start: 'ابدأ اللعبة',
@@ -91,7 +102,6 @@ const T = {
   you: 'أنت',
   spectatorTag: 'متفرج',
   outTag: 'خرج',
-  roundOf: (a, b) => `الجولة ${nf(a)} من ${nf(b)}`,
   yourTurn: 'دورك! اذكر إجابتك',
   turnOf: (n) => `دور ${n}`,
   spectator: 'أنت متفرج. ستنضم في الجولة القادمة.',
@@ -110,7 +120,6 @@ const T = {
   roundWinner: (n) => `فاز بالجولة ${n}`,
   noWinner: 'انتهت الجولة بلا فائز',
   bonus: (n) => `+${nf(n)} نقطة للفائز`,
-  nextSoon: 'الجولة القادمة بعد لحظات…',
   over: 'انتهت اللعبة',
   champion: 'البطل',
   points: 'نقطة',
@@ -171,7 +180,8 @@ let view = null;
 let screenKey = '';
 let roomKey = '';
 let seenLast = -1;
-let seenSwap = 0;
+let seenWait = -1;
+let lastHolder = null;
 let celebrated = '';
 let wasMyTurn = false;
 let warnTimer = null;
@@ -206,8 +216,9 @@ function topbar(inRoom, onLeave = () => leaveRoom(), leaveLabel = T.leave) {
       inRoom ? h('button', { class: 'btn ghost small', type: 'button', onclick: onLeave }, leaveLabel) : null));
 }
 
+let SETTINGS = null; // settings of the room on screen
 function lifeDots(lives) {
-  const total = Math.max(START_LIVES, lives);
+  const total = Math.max(SETTINGS ? SETTINGS.lives : 3, lives);
   const box = h('span', { class: 'lives', role: 'img', 'aria-label': `${T.livesWord} ${nf(Math.max(0, lives))}` });
   for (let i = 0; i < total; i++) box.append(h('span', { class: i < lives ? 'life' : 'life lost' }));
   return box;
@@ -228,7 +239,33 @@ function playerCard(p, v, { holder = false, showLives = false, showScore = false
   else if (showLives) meta.append(lifeDots(p.lives));
   if (showScore) meta.append(h('span', { class: 'score' }, `${nf(p.score)} ${T.points}`));
   li.append(meta);
+  if (showLives && !p.spectator && s.settings) li.append(meterBar(p, s.settings.meterTarget));
   return li;
+}
+
+// Points meter under each player: one coloured segment per answer (rarer = longer).
+// A full meter turns into a heart.
+const meterSegs = new Map(); // player id -> [{ tier, amt }]
+function reconcileMeter(id, total) {
+  let segs = meterSegs.get(id) || [];
+  const sum = segs.reduce((a, x) => a + x.amt, 0);
+  if (sum < total) segs = [{ tier: 0, amt: total - sum }, ...segs];
+  else if (sum > total) {
+    let cut = sum - total;
+    segs = segs.map((x) => ({ ...x })).filter((x) => {
+      if (cut <= 0) return true;
+      if (x.amt <= cut) { cut -= x.amt; return false; }
+      x.amt -= cut; cut = 0; return true;
+    });
+  }
+  meterSegs.set(id, segs);
+  return segs;
+}
+function meterBar(p, target) {
+  const segs = reconcileMeter(p.id, p.meter || 0);
+  const bar = h('span', { class: 'pmeter', role: 'img', 'aria-label': `${T.meterLabel} ${nf(p.meter || 0)} / ${nf(target)}` });
+  for (const x of segs) bar.append(h('i', { class: `t${x.tier}`, style: `width:${(x.amt / target) * 100}%` }));
+  return bar;
 }
 
 function setStatus() {
@@ -369,7 +406,7 @@ async function begin(kind, code) {
   buttons.forEach((b) => { b.disabled = true; });
   const res = kind === 'join'
     ? await net.joinRoom(code, profile)
-    : await net.createRoom({ categories: CATEGORIES.map((c) => c.id), rounds: 3, turnMax: 30 }, profile, { isPublic: kind === 'public' });
+    : await net.createRoom({ categories: CATEGORIES.map((c) => c.id) }, profile, { isPublic: kind === 'public' });
   if (!res.ok) {
     paintHome();
     if (home.error && screenKey === 'home') home.error.textContent = T.errors[res.reason] || T.errors.generic;
@@ -412,42 +449,41 @@ function lobbyScreen(v) {
 
   const list = h('ul', { class: 'players' }, s.players.map((p) => playerCard(p, v)));
 
-  const apply = (patch) => net.setSettings({ categories: s.settings.categories, rounds: s.settings.rounds, turnMax: s.settings.turnMax, ...patch });
+  const apply = (patch) => net.setSettings({ ...s.settings, ...patch });
+  const st = s.settings;
+  const step = (value, lo, hi, d, key, fmt = nf) => h('div', { class: 'stepper' },
+    h('button', { type: 'button', 'aria-label': T.less, disabled: value <= lo, onclick: () => apply({ [key]: Math.max(lo, value - d) }) }, '−'),
+    h('output', null, fmt(value)),
+    h('button', { type: 'button', 'aria-label': T.more, disabled: value >= hi, onclick: () => apply({ [key]: Math.min(hi, value + d) }) }, '+'));
+  const rows = [
+    [T.livesSet, () => step(st.lives, 1, st.maxLives, 1, 'lives'), nf(st.lives)],
+    [T.speed, () => h('div', { class: 'stack' }, step(st.turnMax, TURN_MIN, TURN_MAX, TURN_STEP, 'turnMax', T.secs), h('span', { class: 'muted small' }, T.speedHint)), T.secs(st.turnMax)],
+    [T.minTurn, () => h('div', { class: 'stack' }, step(st.minTurn, 3, 15, 1, 'minTurn', T.secs), h('span', { class: 'muted small' }, T.minTurnHint)), T.secs(st.minTurn)],
+    [T.heartCap, () => step(st.maxLives, 1, MAX_HEART_CAP, 1, 'maxLives'), nf(st.maxLives)],
+    [T.meterSet, () => h('div', { class: 'stack' }, step(st.meterTarget, METER_STEP, MAX_METER_TARGET, METER_STEP, 'meterTarget'), h('span', { class: 'muted small' }, T.meterHint)), nf(st.meterTarget)],
+  ];
   let settingsNode;
   if (v.isHost) {
     const chips = h('div', { class: 'chips' }, CATEGORIES.map((c) => {
-      const on = s.settings.categories.includes(c.id);
+      const on = st.categories.includes(c.id);
       return h('button', {
         class: 'chip', type: 'button', 'aria-pressed': String(on),
         onclick: () => {
-          const next = on ? s.settings.categories.filter((x) => x !== c.id) : [...s.settings.categories, c.id];
+          const next = on ? st.categories.filter((x) => x !== c.id) : [...st.categories, c.id];
           if (next.length) apply({ categories: next });
         },
       }, c.title);
     }));
-    const stepper = h('div', { class: 'stepper' },
-      h('button', { type: 'button', 'aria-label': T.less, disabled: s.settings.rounds <= 1, onclick: () => apply({ rounds: s.settings.rounds - 1 }) }, '−'),
-      h('output', null, nf(s.settings.rounds)),
-      h('button', { type: 'button', 'aria-label': T.more, disabled: s.settings.rounds >= 10, onclick: () => apply({ rounds: s.settings.rounds + 1 }) }, '+'));
-    const tm = s.settings.turnMax;
-    const speeds = h('div', { class: 'stack' },
-      h('div', { class: 'stepper' },
-        h('button', { type: 'button', 'aria-label': T.less, disabled: tm <= TURN_MIN, onclick: () => apply({ turnMax: Math.max(TURN_MIN, tm - TURN_STEP) }) }, '−'),
-        h('output', null, T.secs(tm)),
-        h('button', { type: 'button', 'aria-label': T.more, disabled: tm >= TURN_MAX, onclick: () => apply({ turnMax: Math.min(TURN_MAX, tm + TURN_STEP) }) }, '+')),
-      h('span', { class: 'muted small' }, T.speedHint));
     settingsNode = h('section', { class: 'card' },
       h('h2', null, T.settings),
       h('div', { class: 'setting' }, h('span', null, T.categories), chips),
-      h('div', { class: 'setting' }, h('span', null, T.rounds), stepper),
-      h('div', { class: 'setting' }, h('span', null, T.speed), speeds));
+      rows.map(([label, ctl]) => h('div', { class: 'setting' }, h('span', null, label), ctl())));
   } else {
-    const titles = CATEGORIES.filter((c) => s.settings.categories.includes(c.id)).map((c) => c.title).join('، ');
+    const titles = CATEGORIES.filter((c) => st.categories.includes(c.id)).map((c) => c.title).join('، ');
     settingsNode = h('section', { class: 'card stack' },
       h('h2', null, T.settings),
       h('p', null, `${T.categories}: ${titles}`),
-      h('p', null, `${T.rounds}: ${nf(s.settings.rounds)}`),
-      h('p', null, `${T.speed}: ${T.secs(s.settings.turnMax)}`));
+      rows.map(([label, , text]) => h('p', null, `${label}: ${text}`)));
   }
 
   const ready = s.players.length >= 2;
@@ -476,7 +512,9 @@ function gameScreen(v) {
   r.cat = h('p', { class: 'kicker' });
   r.prompt = h('h2', { class: 'prompt' });
   r.turn = h('p', { class: 'turn' });
-  r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn);
+  r.wolf = wolf('moon-wolf');
+  r.count = h('div', { class: 'countdown', hidden: true, 'aria-live': 'assertive' });
+  r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn, r.wolf, r.count);
   r.input = h('input', {
     class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
     spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
@@ -514,9 +552,41 @@ function toast(text, kind) {
   toastTimer = setTimeout(() => { if (G) G.toast.textContent = ''; }, 3200);
 }
 
+// The wolf swells the longer the current player holds it (like a puffer before it pops).
+// This says nothing about the hidden fuse: it only counts how long this turn has lasted.
+const SWELL = [1.2, 2.5, 3.9, 5.4, 7.1];
+let swellTimer = null;
+let heldFrom = 0;
+let freezeTo = 0;
+let lastLevel = -1;
 function setWarn(on) {
-  if (on && !warnTimer) { warnTimer = setInterval(() => sounds.tick(), 500); sounds.tick(); }
-  if (!on && warnTimer) { clearInterval(warnTimer); warnTimer = null; }
+  if (on && !swellTimer) swellTimer = setInterval(swellTick, 100);
+  if (!on && swellTimer) { clearInterval(swellTimer); swellTimer = null; lastLevel = -1; if (G) { G.moon.dataset.level = '0'; G.count.hidden = true; } }
+}
+function swellTick() {
+  if (!G || !view || !view.state) return;
+  const now = Date.now();
+  const frozen = now < freezeTo;
+  if (frozen && view.state.wait && view.state.wait.kind === 'countdown') {
+    G.count.hidden = false;
+    G.count.textContent = nf(Math.ceil((freezeTo - now) / 1000));
+  } else if (frozen) {
+    G.count.hidden = false;
+    G.count.textContent = '';
+  } else {
+    G.count.hidden = true;
+  }
+  G.input.disabled = frozen || view.state.turn !== view.me;
+  G.send.disabled = G.input.disabled;
+  const held = frozen ? 0 : (now - Math.max(heldFrom, freezeTo)) / 1000;
+  let level = 0;
+  for (const t of SWELL) if (held >= t) level++;
+  if (level !== lastLevel) {
+    lastLevel = level;
+    G.moon.dataset.level = String(level);
+    if (level === 5 && view.state.turn === view.me) G.turn.textContent = T.warn;
+  }
+  if (level === 5 && view.state.turn === view.me && Math.floor(now / 500) !== Math.floor((now - 100) / 500)) sounds.tick();
 }
 
 function nickOf(s, id) { const p = s.players.find((x) => x.id === id); return p ? p.nick : ''; }
@@ -527,8 +597,11 @@ function onLast(v, last) {
   if (last.type === 'answer') {
     if (mine) { G.input.value = ''; (last.tier === 3 ? sounds.rare : sounds.correct)(); if (last.tier === 3) confetti(24); }
     else sounds.pass();
-    toast(`${T.ok(last.name, last.points)}${last.lifeGained ? ` — ${T.rare}` : ''}`, 'ok');
+    toast(`${T.ok(last.name, last.points)}${last.lifeGained ? ` — ${T.spare(nickOf(s, last.by))}` : ''}`, 'ok');
     G.rarity.show(last.tier);
+    if (!last.lifeGained) meterSegs.set(last.by, [...(meterSegs.get(last.by) || []), { tier: last.tier, amt: last.points }]);
+    else meterSegs.set(last.by, []);
+    if (last.lifeGained) sounds.rare();
   } else if (last.type === 'reject') {
     if (!mine) return;
     sounds.wrong();
@@ -550,49 +623,35 @@ function patchGame(v) {
   const me = s.players.find((p) => p.id === v.me);
   const holder = s.players.find((p) => p.id === s.turn);
   const myTurn = s.phase === 'round' && s.turn === v.me;
-  G.pill.textContent = T.roundOf(s.round.no, s.round.total);
+  SETTINGS = s.settings;
+  G.pill.textContent = T.perAnswer(s.round.got, s.round.need);
   G.cat.textContent = s.round.category;
   G.prompt.textContent = s.round.prompt;
-  G.turn.textContent = s.warn && s.phase === 'round' ? T.warn : !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
-  G.moon.classList.toggle('warn', !!s.warn && s.phase === 'round');
-  G.input.disabled = !myTurn;
+  G.turn.textContent = !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
+  if (s.turn !== lastHolder) { lastHolder = s.turn; heldFrom = Date.now(); lastLevel = -1; }
+  G.input.disabled = !myTurn || Date.now() < freezeTo;
   if (!myTurn) G.input.value = '';
-  G.send.disabled = !myTurn;
+  G.send.disabled = G.input.disabled;
   G.players.replaceChildren(...s.players.map((p) => playerCard(p, v, { holder: p.id === s.turn && s.phase === 'round', showLives: true, showScore: true })));
   G.used.replaceChildren(...(s.used.length ? s.used.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.usedEmpty)]));
 
   if (myTurn && !wasMyTurn) { sounds.turn(); G.input.focus({ preventScroll: true }); }
   wasMyTurn = myTurn;
 
-  if (s.phase === 'between') {
-    const w = s.players.find((p) => p.id === (s.result && s.result.winnerId));
-    G.overlay.replaceChildren(h('div', { class: 'box' },
-      w ? h('div', { class: 'face-xl', 'aria-hidden': 'true' }, w.avatar) : null,
-      h('h2', null, w ? T.roundWinner(w.nick) : T.noWinner),
-      w ? h('p', null, T.bonus(ROUND_BONUS)) : null,
-      h('p', { class: 'muted' }, T.nextSoon)));
-    G.overlay.hidden = false;
-  } else {
-    G.overlay.hidden = true;
-  }
+  G.overlay.hidden = true;
 }
 
 function handleEvents(v) {
   const s = v.state;
-  setWarn(!!s.warn && s.phase === 'round' && v.status !== 'migrating');
-  if (s.last && s.last.seq !== seenLast) { seenLast = s.last.seq; onLast(v, s.last); }
-  if (s.phase === 'round' && s.round && s.round.swapped && s.round.swapped !== seenSwap) {
-    seenSwap = s.round.swapped;
-    setTimeout(() => toast(T.newQ, 'info'), 900);
+  setWarn(s.phase === 'round' && v.status !== 'migrating');
+  if (s.wait && s.wait.seq !== seenWait) {
+    seenWait = s.wait.seq;
+    freezeTo = Date.now() + s.wait.ms;
+    heldFrom = freezeTo;
+    if (s.wait.kind !== 'countdown') setTimeout(() => toast(s.wait.kind === 'pop' ? T.qPop : T.qCleared, 'info'), s.wait.kind === 'pop' ? 1100 : 0);
     if (G) { G.moon.classList.remove('swap'); void G.moon.offsetWidth; G.moon.classList.add('swap'); }
   }
-  if (s.phase === 'between') {
-    const key = `${v.code}:r${s.round.no}`;
-    if (celebrated !== key) {
-      celebrated = key;
-      if (s.result && s.result.winnerId === v.me) { sounds.win(); confetti(); }
-    }
-  }
+  if (s.last && s.last.seq !== seenLast) { seenLast = s.last.seq; onLast(v, s.last); }
 }
 
 // ---------- results ----------
@@ -646,7 +705,8 @@ function onView(v) {
   if (roomKey !== v.code) {
     roomKey = v.code;
     seenLast = s.last ? s.last.seq : -1;
-    seenSwap = s.round ? s.round.swapped || 0 : 0;
+    seenWait = s.wait ? s.wait.seq : -1;
+    meterSegs.clear();
     celebrated = '';
     wasMyTurn = false;
     setHash(v.code);
@@ -667,8 +727,8 @@ function onView(v) {
     }
   } else {
     if (screenKey !== `${v.code}:game`) mount(`${v.code}:game`, gameScreen(v));
-    patchGame(v);
     handleEvents(v);
+    patchGame(v);
   }
 }
 
