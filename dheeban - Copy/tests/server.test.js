@@ -141,3 +141,41 @@ test('the per-IP limit ignores addresses the browser makes up', async () => {
   open.forEach((c) => c.close());
   await s.close();
 });
+
+test('pages are served compressed, and repeat visits get 304', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const base = `http://localhost:${s.port}`;
+  const http = await import('node:http');
+  const get = (path, headers = {}) => new Promise((ok) => {
+    http.get(`${base}${path}`, { headers }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => ok({ status: res.statusCode, headers: res.headers, size: Buffer.concat(chunks).length }));
+    });
+  });
+  const plain = await get('/');
+  const br = await get('/', { 'accept-encoding': 'gzip, deflate, br' });
+  assert.equal(br.headers['content-encoding'], 'br');
+  assert.ok(br.size < plain.size / 2, `${br.size} vs ${plain.size}`);
+  const again = await get('/', { 'if-none-match': br.headers.etag });
+  assert.equal(again.status, 304);
+  assert.equal((await get('/socket.io/socket.io.min.js')).status, 200);
+  await s.close();
+});
+
+test('an invite link names the room and its host in the preview', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const host = await connect(s.port);
+  await ack(host, 'join', 'dh-qrst');
+  host.emit('presence', { name: 'dh-qrst', patch: { p: { nick: 'فهد' }, host: 1 } });
+  await settle();
+  const html = await (await fetch(`http://localhost:${s.port}/r/QRST`)).text();
+  assert.match(html, /<meta property="og:title" content="فهد يتحداك في ذيبان 🐺 الغرفة QRST">/);
+  assert.match(html, /<meta property="og:url" content="http:\/\/localhost:\d+\/r\/QRST">/);
+  host.emit('presence', { name: 'dh-qrst', patch: { p: { nick: 'شرموط' } } });
+  await settle();
+  const html2 = await (await fetch(`http://localhost:${s.port}/r/QRST`)).text();
+  assert.match(html2, /og:title" content="دعوة إلى ذيبان 🐺 الغرفة QRST"/);
+  host.close();
+  await s.close();
+});

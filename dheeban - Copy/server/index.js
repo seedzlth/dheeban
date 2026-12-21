@@ -2,10 +2,12 @@
 // players of a room over Socket.io. It holds no game logic; the host's browser does.
 import http from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
+import { gzipSync, brotliCompressSync, constants as zlib } from 'node:zlib';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Server } from 'socket.io';
+import { isOffensive } from '../src/blocklist.js';
 
 const ROOM_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
 const MAX_PRESENCE_BYTES = 4096;
@@ -17,6 +19,27 @@ const MAX_SOCKETS_PER_IP = 30;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 const byteLen = (o) => Buffer.byteLength(JSON.stringify(o));
+
+// A response body kept in memory with its compressed forms and an ETag, so repeat visits get a
+// tiny "304 not modified" and first visits get about a third of the bytes.
+function packBody(body) {
+  return {
+    body,
+    gz: gzipSync(body, { level: 9 }),
+    br: brotliCompressSync(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: 11 } }),
+    etag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 20)}"`,
+  };
+}
+function sendPacked(req, res, packed, type, cacheControl) {
+  const base = { 'content-type': type, 'cache-control': cacheControl, etag: packed.etag, vary: 'accept-encoding' };
+  if (req.headers['if-none-match'] === packed.etag) { res.writeHead(304, base); res.end(); return; }
+  const accept = String(req.headers['accept-encoding'] || '');
+  const compressible = /^(text\/|image\/svg)/.test(type);
+  if (compressible && /\bbr\b/.test(accept)) { res.writeHead(200, { ...base, 'content-encoding': 'br' }); res.end(packed.br); return; }
+  if (compressible && /\bgzip\b/.test(accept)) { res.writeHead(200, { ...base, 'content-encoding': 'gzip' }); res.end(packed.gz); return; }
+  res.writeHead(200, base);
+  res.end(packed.body);
+}
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // The visitor's address as the hosting proxies saw it. The FIRST X-Forwarded-For entry is
 // whatever the browser chose to send, so it is never trusted: proxies append, so the last entry
@@ -118,19 +141,57 @@ export function startServer({ port = 3000, publicDir, env = process.env } = {}) 
       res.end(statsPage(io ? io.of('/').sockets.size : 0, since, stats.days(), clientIp(req.headers, req.socket.remoteAddress)));
       return;
     }
-    const file = path === '/' ? 'index.html' : path.slice(1);
+    // /r/CODE is an invite link: the same page, with a preview naming the room and its host.
+    const invite = /^\/r\/([A-Za-z0-9]{4})\/?$/.exec(path);
+    const file = path === '/' || invite ? 'index.html' : path.slice(1);
     if (!/^[a-zA-Z0-9._-]+$/.test(file) || !existsSync(join(dir, file))) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return; }
-    let body = readFileSync(join(dir, file));
     if (file === 'index.html') {
       const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0];
-      const origin = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host || 'localhost'}`;
-      body = Buffer.from(body.toString('utf8').replaceAll('__ORIGIN__', origin.replace(/[^a-zA-Z0-9:/.\-_]/g, '')).replace('<!--ANALYTICS-->', () => analytics));
+      const origin = `${proto}://${req.headers['x-forwarded-host'] || req.headers.host || 'localhost'}`.replace(/[^a-zA-Z0-9:/.\-_]/g, '');
+      const preview = invite ? invitePreview(invite[1].toUpperCase()) : null;
+      const packed = page(origin, preview);
       stats.view(clientIp(req.headers, req.socket.remoteAddress));
+      sendPacked(req, res, packed, TYPES['.html'], 'no-cache');
+      return;
     }
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': file === 'index.html' ? 'no-cache' : 'public, max-age=86400' });
-    res.end(body);
+    let packed = statics.get(file);
+    if (!packed) { packed = packBody(readFileSync(join(dir, file))); statics.set(file, packed); }
+    sendPacked(req, res, packed, TYPES[extname(file)] || 'application/octet-stream', 'public, max-age=86400');
   });
-  io = new Server(server, { maxHttpBufferSize: 16 * 1024, pingInterval: 10000, pingTimeout: 10000 });
+
+  // The page differs only by site address and invite preview, so each variant is built once.
+  const template = existsSync(join(dir, 'index.html')) ? readFileSync(join(dir, 'index.html'), 'utf8') : '';
+  const statics = new Map();
+  const pages = new Map();
+  function page(origin, preview) {
+    const key = `${origin}|${preview ? preview.title : ''}`;
+    let packed = pages.get(key);
+    if (!packed) {
+      let html = template.replaceAll('__ORIGIN__', origin).replace('<!--ANALYTICS-->', () => analytics);
+      if (preview) {
+        html = html
+          .replace(/(<meta property="og:title" content=")[^"]*(")/, (_, a, b) => a + esc(preview.title) + b)
+          .replace(/(<meta property="og:url" content=")[^"]*(")/, (_, a, b) => a + esc(`${origin}/r/${preview.code}`) + b);
+      }
+      packed = packBody(Buffer.from(html));
+      if (pages.size > 300) pages.clear();
+      pages.set(key, packed);
+    }
+    return packed;
+  }
+  function invitePreview(code) {
+    const name = `dh-${code.toLowerCase()}`;
+    const members = rooms.get(name);
+    const host = members && owners.get(name) ? members.get(owners.get(name)) : null;
+    const nick = host && host.p && typeof host.p.nick === 'string' ? host.p.nick.slice(0, 16).replace(/[\u0000-\u001f]/g, '') : '';
+    return { code, title: nick && !isOffensive(nick) ? `${nick} يتحداك في ذيبان 🐺 الغرفة ${code}` : `دعوة إلى ذيبان 🐺 الغرفة ${code}` };
+  }
+
+  io = new Server(server, {
+    maxHttpBufferSize: 16 * 1024, pingInterval: 10000, pingTimeout: 10000,
+    // Game states are a few KB of repetitive JSON: compressing messages saves about three quarters.
+    perMessageDeflate: { threshold: 512 },
+  });
   const rooms = new Map(); // name -> Map(id -> presence)
   const perIp = new Map(); // ip -> open sockets
   const isEmpty = (p) => !p || Object.keys(p).length === 0;

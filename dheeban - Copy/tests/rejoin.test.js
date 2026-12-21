@@ -123,3 +123,27 @@ test('if the host drops out mid-game, another player takes over and the host get
   for (const c of [host, a, b]) c.room.close();
   await s.close();
 });
+
+test('a kicked player is told, and cannot come back to the room', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  const clock = () => Date.now();
+  const host = await client(s.port, clock);
+  const created = await host.net.createRoom({}, { nick: 'هوست', avatar: '🐺', pid: 'host-tab-0003' });
+  const pest = { nick: 'مزعج', avatar: '🐍', pid: 'pest-tab-00003' };
+  let guest = await client(s.port, clock);
+  assert.ok((await guest.net.joinRoom(created.code, pest)).ok);
+  await wait(() => host.net.getView().state.players.length === 2);
+  assert.ok(host.net.kick(guest.net.getView().me));
+  await wait(() => guest.net.getView().code === null);
+  assert.equal(guest.net.takeNotice(), 'kicked');
+  assert.equal(host.net.getView().state.players.length, 1);
+
+  guest.room.close();
+  guest = await client(s.port, clock);
+  const again = await guest.net.joinRoom(created.code, pest);
+  assert.deepEqual(again, { ok: false, reason: 'kicked' });
+
+  await host.net.leave();
+  host.room.close(); guest.room.close();
+  await s.close();
+});

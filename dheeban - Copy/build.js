@@ -31,7 +31,7 @@ const sa = await build({
 const saJs = sa.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const cut = tpl.indexOf('<svg width="0"');
 const headPart = tpl.slice(0, cut).replace('/*STYLE*/', () => css);
-const bodyPart = tpl.slice(cut).replace('<script>\n/*SCRIPT*/\n</script>', () => `<script src="/socket.io/socket.io.js"></script>\n<script>${saJs}</script>`);
+const bodyPart = tpl.slice(cut).replace('<script>\n/*SCRIPT*/\n</script>', () => `<script src="/socket.io/socket.io.min.js"></script>\n<script>${saJs}</script>`);
 const desc = 'لعبة جماعية عربية مباشرة: مرّر الذئب بإجابة جديدة قبل أن ينفجر الفتيل. العب مع أصدقائك في غرفة خاصة أو عامة، أو جرّب التحدي اليومي وحدك.';
 const meta = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

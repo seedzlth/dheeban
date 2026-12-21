@@ -1,7 +1,7 @@
 import { CATEGORIES } from './content.js';
 import {
   createGame, addPlayer, removePlayer, start, submit, tick, nextRound, rematch as engineRematch,
-  publicState, configure, restoreGame, setAway, rekey, MAX_PLAYERS, AWAY_GRACE_MS,
+  publicState, configure, restoreGame, setAway, rekey, kick, refuse, MAX_PLAYERS, AWAY_GRACE_MS,
 } from './engine.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -64,6 +64,7 @@ export function createNet(room, opts = {}) {
 
   const listeners = new Set();
   let ctx = null;
+  let notice = null; // why we left a room without asking ('kicked'), shown once
 
   const getView = () => ({
     status: !room ? 'offline' : ctx ? ctx.status : 'idle',
@@ -72,7 +73,9 @@ export function createNet(room, opts = {}) {
     isHost: !!(ctx && ctx.isHost),
     isPublic: !!(ctx && ctx.isPublic),
     state: ctx ? ctx.state : null,
+    notice,
   });
+  const takeNotice = () => { const n = notice; notice = null; return n; };
   const emit = () => { const v = getView(); for (const fn of [...listeners]) fn(v); };
 
   function newCtx(code, nroom, isPublic = false) {
@@ -117,6 +120,10 @@ export function createNet(room, opts = {}) {
       try {
         if (!g.players.some((x) => x.id === p.peer)) {
           const tag = seatTag(p.presence.p.pid);
+          if (g.kicked.includes(p.peer) || (tag && g.banned.includes(tag))) {
+            if (!g.kicked.includes(p.peer)) refuse(g, p.peer, tag);
+            continue;
+          }
           const back = tag && g.players.find((x) => x.tag === tag && !present.has(x.id));
           if (back) {
             ctx.awaySince.delete(back.id);
@@ -206,6 +213,11 @@ export function createNet(room, opts = {}) {
       ctx.hadHost = true;
       ctx.status = 'in';
       if (hosts[0].presence.st) ctx.state = hosts[0].presence.st;
+      if (ctx.state && Array.isArray(ctx.state.kicked) && ctx.state.kicked.includes(ctx.me) && !ctx.joining) {
+        notice = 'kicked';
+        teardown().then(emit);
+        return;
+      }
       emit();
       return;
     }
@@ -265,6 +277,8 @@ export function createNet(room, opts = {}) {
     const nroom = await room.join(roomName(code));
     ctx = newCtx(code, nroom);
     const mine = ctx;
+    mine.joining = true;
+    notice = null;
     mine.unsub = nroom.onPeers(reconcile);
     await nroom.presence({ p: presenceOf(profile) });
     const hostFound = await waitFor(
@@ -282,10 +296,12 @@ export function createNet(room, opts = {}) {
       () => mine.state && mine.state.players.some((p) => p.id === mine.me),
       1500,
     );
+    mine.joining = false;
     if (!seated) {
+      const refused = mine.state && Array.isArray(mine.state.kicked) && mine.state.kicked.includes(mine.me);
       if (ctx === mine) await teardown();
       emit();
-      return { ok: false, reason: 'full' };
+      return { ok: false, reason: refused ? 'kicked' : 'full' };
     }
     return { ok: true, code };
   }
@@ -333,6 +349,8 @@ export function createNet(room, opts = {}) {
     sendAnswer,
     startGame: () => hostOnly((g, t) => start(g, t)),
     setSettings: (s) => hostOnly((g) => configure(g, s)),
+    kick: (id) => hostOnly((g, t) => (id !== ctx.me ? kick(g, id, t) : false)),
+    takeNotice,
     rematch: () => hostOnly((g) => { if (g.phase === 'over') engineRematch(g); else return false; }),
     pump,
   };

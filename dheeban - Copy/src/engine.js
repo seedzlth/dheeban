@@ -8,6 +8,7 @@
 // - one game per match: the last player standing wins
 import { CATEGORIES } from './content.js';
 import { matchAnswer } from './normalize.js';
+import { isOffensive } from './blocklist.js';
 
 export const MAX_PLAYERS = 10;
 export const START_LIVES = 3;
@@ -34,7 +35,8 @@ function cleanNick(s) {
     .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return Array.from(t).slice(0, 16).join('') || 'لاعب';
+  const nick = Array.from(t).slice(0, 16).join('');
+  return nick && !isOffensive(nick) ? nick : 'لاعب';
 }
 
 function cleanSettings(s = {}, base = {}, ids = []) {
@@ -65,6 +67,8 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
     used: [],
     usedNames: [],
     usedPromptIds: [],
+    kicked: [],  // connection ids the host removed (they are told, and not seated again)
+    banned: [],  // their seat tags, so a reload does not bring them back
     promptNo: 0,
     why: null,
     turn: null,
@@ -202,6 +206,22 @@ export function start(g, now) {
   g.fuseEnd = g.freezeUntil + newFuseMs(g);
   bump(g);
   return true;
+}
+
+// The host removes a player from the room; they cannot come back to it.
+export function kick(g, id, now = g.clock) {
+  const p = player(g, id);
+  if (!p) return false;
+  refuse(g, id, p.tag);
+  removePlayer(g, id, now);
+  return true;
+}
+
+// Remember a connection (and its seat tag) that may not sit in this room.
+export function refuse(g, id, tag) {
+  if (id && !g.kicked.includes(id)) g.kicked = [...g.kicked, id].slice(-20);
+  if (tag && !g.banned.includes(tag)) g.banned = [...g.banned, tag].slice(-20);
+  bump(g);
 }
 
 // A player whose connection dropped stays seated, marked away; if they held the wolf it
@@ -344,6 +364,8 @@ export function publicState(g) {
     fuseLeft: g.phase === 'round' && g.fuseEnd != null ? Math.max(0, g.fuseEnd - g.clock) : null,
     result: g.result,
     ranking: null,
+    kicked: g.kicked.slice(),
+    banned: g.banned.slice(),
   };
   if (g.phase === 'over') {
     const order = new Map(g.players.map((p, i) => [p.id, i]));
@@ -375,6 +397,8 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   g.turn = st.turn;
   g.last = st.last;
   g.result = st.result;
+  g.kicked = Array.isArray(st.kicked) ? st.kicked.slice(-20) : [];
+  g.banned = Array.isArray(st.banned) ? st.banned.slice(-20) : [];
   if (st.round) {
     for (const c of bank) {
       const p = c.prompts.find((x) => x.text === st.round.prompt && c.title === st.round.category);

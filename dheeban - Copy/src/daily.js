@@ -7,7 +7,26 @@ export const DAILY_SECONDS = 25;
 const POINTS = { 1: 10, 2: 20, 3: 35 };
 
 const pad = (n) => String(n).padStart(2, '0');
-export const dailyKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// The day turns over at midnight Riyadh time (UTC+3, no daylight saving) for everyone, so
+// results shared across the Gulf are about the same puzzle.
+const RIYADH_MS = 3 * 3600 * 1000;
+export const dailyKey = (d = new Date()) => {
+  const r = new Date(d.getTime() + RIYADH_MS);
+  return `${r.getUTCFullYear()}-${pad(r.getUTCMonth() + 1)}-${pad(r.getUTCDate())}`;
+};
+// Puzzle number for sharing ("ذيبان #12"), counted from the first daily.
+const FIRST_DAY = Date.UTC(2026, 11, 1);
+export const dailyNumber = (key) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return Math.max(1, Math.round((Date.UTC(y, m - 1, d) - FIRST_DAY) / 86400000) + 1);
+};
+export const msToNextDaily = (now = Date.now()) => {
+  const r = now + RIYADH_MS;
+  return 86400000 - (r % 86400000);
+};
+// One square per accepted answer by rarity, ⬛ for a question with none.
+const SQUARE = { 1: '🟩', 2: '🟨', 3: '🟪' };
+export const dailyGrid = (per) => per.map((q) => ((q.tiers && q.tiers.length) ? q.tiers.map((t) => SQUARE[t] || SQUARE[1]).join('') : '⬛'));
 
 function seedFrom(str) {
   let h = 2166136261;

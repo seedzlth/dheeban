@@ -2,7 +2,7 @@ import { createNet } from './net.js';
 import { TURN_MIN, TURN_MAX, MAX_HEART_CAP, METER_STEP, MAX_METER_TARGET } from './engine.js';
 import { CATEGORIES } from './content.js';
 import { sounds, isMuted, setMuted, unlock } from './audio.js';
-import { dailyKey, dailyPrompts, judge, dailyStreak, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
+import { dailyKey, dailyPrompts, judge, dailyStreak, dailyNumber, dailyGrid, msToNextDaily, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
 
 // ---------- Arabic copy (every visible string lives here) ----------
 const nf = (n) => Number(n).toLocaleString('ar-EG');
@@ -30,6 +30,10 @@ const T = {
   offline: 'تعذّر الاتصال بخدمة الغرف. أعد تحميل الصفحة. وإذا كنت داخل Claude فتأكد أنك مسجّل الدخول.',
   migrating: 'المضيف غادر. جارٍ اختيار مضيف جديد…',
   inviteInfo: 'وصلتك دعوة إلى غرفة. اكتب اسمك ثم اضغط «انضم».',
+  inviteTitle: (c) => `دعوة إلى الغرفة ${c}`,
+  inviteSub: 'اكتب اسمك واختر شخصيتك، وتدخل مع ربعك على طول.',
+  enterRoom: 'ادخل الغرفة',
+  inviteSkip: 'لا، ودّني للصفحة الرئيسية',
   errors: {
     needNick: 'اكتب اسمك أولاً.',
     'bad-code': 'رمز الغرفة أربعة أحرف أو أرقام.',
@@ -37,7 +41,10 @@ const T = {
     full: 'الغرفة ممتلئة.',
     offline: 'تعذّر الاتصال بخدمة الغرف.',
     generic: 'تعذّر تنفيذ الطلب. حاول مرة أخرى.',
+    kicked: 'المضيف أخرجك من الغرفة.',
   },
+  kick: 'إخراج',
+  kickLabel: (n) => `إخراج ${n} من الغرفة`,
   livesWord: 'الأرواح',
   daily: 'التحدي اليومي',
   dailyShort: 'سبعة أسئلة عامة جديدة كل يوم. العب وحدك الآن.',
@@ -59,7 +66,7 @@ const T = {
   yourScore: 'نقاطك',
   back: 'رجوع',
   total: 'المجموع',
-  streak: (n) => `${nf(n)} أيام متتالية`,
+  streak: (n) => (n <= 1 ? 'أول يوم في سلسلتك، ارجع بكرة!' : `${nf(n)} أيام متتالية`),
   best: 'أفضل نتيجة',
   noAnswers: 'بدون إجابات',
   shareResult: 'نسخ النتيجة',
@@ -67,7 +74,14 @@ const T = {
   practiceLabel: 'وضع التدريب',
   toHome: 'الرئيسية',
   timeUp: 'انتهى الوقت',
-  shareText: (date, total, line) => `🐺 ذيبان، التحدي اليومي\n${date}\n${nf(total)} نقطة\n${line}`,
+  shareText: (no, total, streak, rows) => `🐺 ذيبان #${nf(no)}\n⭐ ${nf(total)} نقطة${streak ? ` · 🔥 ${nf(streak)}` : ''}\n${rows.map((r, i) => `${nf(i + 1)} ${r}`).join('\n')}`,
+  nextDaily: (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return `التحدي الجاي بعد ${nf(Math.floor(m / 60))}:${String(m % 60).padStart(2, '0').replace(/\d/g, (d) => nf(+d))} ساعة`; },
+  share: 'شارك',
+  whatsapp: 'واتساب',
+  inviteFriends: 'ادعُ ربعك',
+  inviteShare: (code) => `تعال العب معي «ذيبان» 🐺 مرّر الذيب قبل لا يعوي! الغرفة ${code}`,
+  resultShare: (place, n, score) => `خلصت «ذيبان» 🐺 ${place === 1 ? 'وفزت 👑' : `بالمركز ${nf(place)} من ${nf(n)}`} بـ${nf(score)} نقطة. تقدر تغلبني؟`,
+  challengeFriends: 'تحدَّ ربعك في غرفة',
   rare2: 'إجابة نادرة!',
   soundOn: 'الصوت مفعّل',
   soundOff: 'الصوت مكتوم',
@@ -210,8 +224,11 @@ function tabId() {
     return id;
   } catch { return ''; }
 }
+// New players get a ready name (editable) so they can play with one tap.
+const PET = ['ذيب', 'صقر', 'فهد', 'نمر', 'غزال', 'وشق', 'ثعلب', 'نسر'];
+const starterNick = () => `${PET[Math.floor(Math.random() * PET.length)]} ${nf(10 + Math.floor(Math.random() * 90))}`;
 let profile = {
-  nick: store.get('dh-nick') || '',
+  nick: store.get('dh-nick') || starterNick(),
   avatar: store.get('dh-avatar') || AVATARS[0][0],
   pid: tabId(),
 };
@@ -392,6 +409,27 @@ function homeScreen() {
     avatars.append(b);
   }
 
+  // Arriving from an invite link: only what is needed to get into that room.
+  if (pendingCode) {
+    home.joinBtn.className = 'btn quick';
+    home.joinBtn.textContent = T.enterRoom;
+    home.nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); begin('join', pendingCode); } });
+    const skip = h('button', { class: 'btn ghost small', type: 'button', onclick: () => { pendingCode = ''; clearHash(); showHome(); } }, T.inviteSkip);
+    const card = h('div', { class: 'stack' },
+      topbar(false),
+      h('section', { class: 'card stack invite-card' },
+        h('h2', null, T.inviteTitle(pendingCode)),
+        h('p', { class: 'muted small' }, T.inviteSub),
+        h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick),
+        h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
+        home.error,
+        home.joinBtn,
+        skip));
+    paintHome();
+    home.joinBtn.textContent = T.enterRoom;
+    return card;
+  }
+
   const node = h('div', { class: 'stack' },
     topbar(false),
     h('div', { class: 'home-grid' },
@@ -491,21 +529,46 @@ async function quickPlay() {
 }
 
 function handleHash() {
-  const m = /^#r-([A-Za-z0-9]{4})$/.exec(location.hash);
+  // Invite links are /r/CODE on the website (so the preview can name the room); #r-CODE still works.
+  const m = /^#r-([A-Za-z0-9]{4})$/.exec(location.hash) || /^\/r\/([A-Za-z0-9]{4})\/?$/.exec(location.pathname);
   if (!m) return;
   const code = m[1].toUpperCase();
   if (view && view.code === code) return;
   pendingCode = code;
   if (screenKey === 'home' && home.code) {
-    home.code.value = code;
-    home.info.hidden = false;
-    if (profile.nick && conn === 'ok') begin('join', code);
-    else home.nick.focus();
+    // Someone who has played before joins straight away; a first-timer sees the invite card.
+    if (store.get('dh-nick') && conn === 'ok') { home.code.value = code; begin('join', code); return; }
+    showHome();
+    home.nick.focus();
   }
 }
 
+// ---------- sharing ----------
+// The phone's own share sheet when there is one (WhatsApp, X, … in one tap); otherwise copy.
+const siteUrl = () => (/^https?:$/.test(location.protocol) && window.io ? `${location.origin}/` : '');
+async function shareOut(text, url, note) {
+  const full = url ? `${text}\n${url}` : text;
+  if (navigator.share) {
+    try { await navigator.share(url ? { text, url } : { text }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(full); if (note) note.textContent = T.copied; }
+  catch { if (note) note.textContent = T.copyFail; }
+}
+function shareButtons(text, url, note, label = T.share) {
+  const full = url ? `${text}\n${url}` : text;
+  return [
+    h('button', { class: 'btn small', type: 'button', onclick: () => shareOut(text, url, note) }, label),
+    h('a', { class: 'btn alt small', href: `https://wa.me/?text=${encodeURIComponent(full)}`, target: '_blank', rel: 'noopener' }, T.whatsapp),
+  ];
+}
+
 // ---------- lobby ----------
-function inviteLink(code) { return `${location.href.split('#')[0]}#r-${code}`; }
+function inviteLink(code) {
+  // The website serves /r/CODE; inside Claude there is no server path, so keep the #r- form.
+  if (/^https?:$/.test(location.protocol) && window.io) return `${location.origin}/r/${code}`;
+  return `${location.href.split('#')[0]}#r-${code}`;
+}
 
 function lobbyScreen(v) {
   const s = v.state;
@@ -522,7 +585,13 @@ function lobbyScreen(v) {
   bCode.addEventListener('click', copier(v.code, bCode));
   bLink.addEventListener('click', copier(link, bLink));
 
-  const list = h('ul', { class: 'players' }, s.players.map((p) => playerCard(p, v)));
+  const list = h('ul', { class: 'players' }, s.players.map((p) => {
+    const card = playerCard(p, v);
+    if (v.isHost && p.id !== v.me) {
+      card.append(h('button', { class: 'btn ghost small kick', type: 'button', 'aria-label': T.kickLabel(p.nick), onclick: () => net.kick(p.id) }, T.kick));
+    }
+    return card;
+  }));
 
   const apply = (patch) => net.setSettings({ ...s.settings, ...patch });
   const st = s.settings;
@@ -570,6 +639,7 @@ function lobbyScreen(v) {
         h('section', { class: 'card code-box' },
           h('span', { class: 'muted' }, T.roomCode),
           h('div', { class: 'code-big ltr', 'aria-label': T.roomCode }, v.code),
+          h('div', { class: 'row center' }, ...shareButtons(T.inviteShare(v.code), link, note, T.inviteFriends)),
           h('div', { class: 'row center' }, bCode, bLink),
           linkBox, note),
         h('section', { class: 'card' }, h('h2', null, `${T.lobbyPlayers} (${nf(s.players.length)}/${nf(s.maxPlayers)})`), list)),
@@ -774,6 +844,14 @@ function resultsScreen(v) {
         h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
         h('span', { class: 'nick' }, p.nick),
         h('strong', null, nf(p.score)))))),
+    (() => {
+      const meIdx = order.findIndex((p) => p.id === v.me);
+      if (meIdx < 0) return null;
+      const note = h('p', { class: 'muted small', role: 'status' });
+      return h('div', { class: 'stack' },
+        h('div', { class: 'row center' }, ...shareButtons(T.resultShare(meIdx + 1, order.length, order[meIdx].score), siteUrl() ? inviteLink(v.code) : '', note)),
+        note);
+    })(),
     v.isHost
       ? h('button', { class: 'btn', type: 'button', onclick: () => net.rematch() }, T.rematch)
       : h('p', { class: 'banner info' }, T.hostRematch));
@@ -781,7 +859,12 @@ function resultsScreen(v) {
 
 // ---------- routing ----------
 function setHash(code) { try { if (location.hash !== `#r-${code}`) location.hash = `r-${code}`; } catch { /* ignore */ } }
-function clearHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ } }
+function clearHash() {
+  try {
+    const path = /^\/r\/[A-Za-z0-9]{4}\/?$/.test(location.pathname) ? '/' : location.pathname;
+    history.replaceState(null, '', path + location.search);
+  } catch { /* ignore */ }
+}
 
 async function leaveRoom() {
   setWarn(false);
@@ -800,6 +883,8 @@ function onView(v) {
   if (!v.code || !s) {
     setWarn(false);
     if (screenKey !== 'home') { roomKey = ''; G = null; showHome(); }
+    const why = net.takeNotice();
+    if (why) { clearHash(); if (home.error) home.error.textContent = T.errors[why] || T.errors.generic; }
     return;
   }
   if (roomKey !== v.code) {
@@ -858,7 +943,7 @@ function dailyCard() {
     h('div', { class: 'row' },
       h('div', { class: 'grow' },
         h('h2', null, T.daily),
-        h('p', { class: 'muted small' }, rec ? `${T.dailyDone}: ${nf(rec.total)} ${T.points}` : T.dailyShort)),
+        h('p', { class: 'muted small' }, rec ? `${T.dailyDone}: ${nf(rec.total)} ${T.points} · ${T.nextDaily(msToNextDaily())}` : T.dailyShort)),
       h('button', { class: 'btn', type: 'button', onclick: () => { unlock(); showDaily(); } }, rec ? T.dailyView : T.dailyStart)));
 }
 
@@ -903,7 +988,7 @@ function nextQuestion() {
   D.i++;
   if (D.i >= D.prompts.length) { finishDaily(); return; }
   const p = D.prompts[D.i];
-  D.cur = { text: p.text, category: catTitleOf(p), names: [], pts: 0 };
+  D.cur = { text: p.text, category: catTitleOf(p), names: [], tiers: [], pts: 0 };
   D.used = new Set();
   D.lastSec = -1;
   mount(`daily-q${D.i}`, dailyScreen(p));
@@ -943,6 +1028,7 @@ function dailyScreen(p) {
     const res = judge(p, D.used, text);
     if (res.ok) {
       D.cur.names.push(res.name);
+      D.cur.tiers.push(res.tier);
       D.cur.pts += res.points;
       D.total += res.points;
       r.input.value = '';
@@ -1026,22 +1112,20 @@ function showDailyResults(rec, practice) {
   const streak = practice ? null : loadJSON(SSTORE);
   const best = Number(store.get(BSTORE) || 0);
   const note = h('p', { class: 'muted small', role: 'status' });
-  const line = rec.per.map((q, i) => `${nf(i + 1)}) ${nf(q.pts)}`).join('  ');
-  const copy = h('button', { class: 'btn small', type: 'button' }, T.shareResult);
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(T.shareText(dateLabel(), rec.total, line)); note.textContent = T.copied; }
-    catch { note.textContent = T.copyFail; }
-  });
+  const text = T.shareText(dailyNumber(rec.key), rec.total, streak && streak.count, dailyGrid(rec.per));
   mount('daily-results', h('div', { class: 'stack' },
     topbar(true, exitDaily, T.back),
     h('section', { class: 'card center-block' },
       h('p', { class: 'muted' }, practice ? T.practiceLabel : dateLabel()),
       h('div', { class: 'big-score' }, nf(rec.total)),
       h('p', null, T.points),
-      streak && streak.count > 1 ? h('p', { class: 'streak' }, T.streak(streak.count)) : null,
+      streak && streak.count >= 1 ? h('p', { class: 'streak' }, `🔥 ${T.streak(streak.count)}`) : null,
       best ? h('p', { class: 'muted small' }, `${T.best}: ${nf(best)}`) : null,
+      practice ? null : h('p', { class: 'muted small' }, T.nextDaily(msToNextDaily())),
+      practice ? null : h('pre', { class: 'share-preview', dir: 'rtl' }, text),
       h('div', { class: 'row center' },
-        copy,
+        ...(practice ? [] : shareButtons(text, siteUrl(), note)),
+        h('button', { class: 'btn alt small', type: 'button', onclick: () => { stopDaily(); if (!profile.nick) { showHome(); home.nick.focus(); return; } begin('private'); } }, T.challengeFriends),
         h('button', { class: 'btn alt small', type: 'button', onclick: () => { unlock(); startDaily(true); } }, T.practice),
         h('button', { class: 'btn ghost small', type: 'button', onclick: exitDaily }, T.toHome)),
       note),

@@ -145,3 +145,22 @@ test('a new host keeps the question, the turn and the answers already given', ()
   const left = h.fuseEnd - (t + 500);
   assert.ok(left >= 10000 && left <= 30000);
 });
+
+test('offensive nicknames are replaced, ordinary ones kept', async () => {
+  const { isOffensive } = await import('../src/blocklist.js');
+  for (const bad of ['شرموط', 'ش ر م و ط', 'Fuuuck you', 'كس', 'B.i.t.c.h']) assert.equal(isOffensive(bad), true, bad);
+  for (const ok of ['مكسيك', 'كسرى', 'Dickens', 'فهد', 'Sexton', 'زقزوق']) assert.equal(isOffensive(ok), false, ok);
+  const g = createGame({}, () => 0.5);
+  addPlayer(g, { id: 'x', nick: 'شرموط' });
+  assert.equal(g.players[0].nick, 'لاعب');
+});
+
+test('daily challenge turns over at midnight Riyadh time and shares as squares', async () => {
+  const { dailyKey, dailyNumber, msToNextDaily, dailyGrid } = await import('../src/daily.js');
+  assert.equal(dailyKey(new Date(Date.UTC(2026, 11, 21, 20, 59))), '2026-12-21'); // 23:59 Riyadh
+  assert.equal(dailyKey(new Date(Date.UTC(2026, 11, 21, 21, 0))), '2026-12-22');  // 00:00 Riyadh
+  assert.equal(dailyNumber('2026-12-01'), 1);
+  assert.equal(dailyNumber('2026-12-22'), 22);
+  assert.equal(msToNextDaily(Date.UTC(2026, 11, 21, 20, 0)), 3600000);
+  assert.deepEqual(dailyGrid([{ tiers: [1, 3] }, { tiers: [] }, { tiers: [2] }]), ['🟩🟪', '⬛', '🟨']);
+});
