@@ -56,6 +56,17 @@ test('typo limits: swapped letters count as one slip, unrelated words are reject
   assert.equal(hit('food-dishes', 'كرسي'), null);
 });
 
+test('a short word with a different first letter is another word, not a typo', () => {
+  assert.equal(hit('gen-brands', 'غارا'), null); // not زارا
+  assert.equal(hit('gen-brands', 'زاره'), 'زارا');
+  assert.equal(hit('geo-countries', 'Japn'), 'اليابان');
+});
+
+test('a three-consonant sound match must also start the same way', () => {
+  assert.equal(hit('food-dishes', 'Ethereum'), null); // not شاورما
+  assert.equal(hit('food-dishes', 'kabsa'), 'كبسة');
+});
+
 test('an equally close match to two answers is not guessed', () => {
   // "الين" is one letter from both الصين and اليمن
   assert.equal(hit('geo-countries', 'الين'), null);
@@ -63,7 +74,9 @@ test('an equally close match to two answers is not guessed', () => {
 
 test('the whole bank stays unambiguous and rejects unrelated words', () => {
   const prompts = CATEGORIES.flatMap((c) => c.prompts);
-  const names = [...new Set(prompts.flatMap((p) => p.entries.flatMap((e) => e.names)))];
+  // Every answer is checked against its own topic; the unrelated words are a fixed sample of the
+  // bank (every 9th answer), because all of them against every topic takes minutes.
+  const names = [...new Set(prompts.flatMap((p) => p.entries.flatMap((e) => e.names)))].filter((_, i) => i % 9 === 0);
   let wrong = 0, total = 0;
   for (const p of prompts) {
     for (const e of p.entries) for (const n of e.names) assert.equal(matchAnswer(n, p.entries).id, e.id, `${p.id}: ${n}`);

@@ -67,7 +67,9 @@ export const sounds = {
     if (level >= 5) tone(f * 2, 0.24, 0.22, { type: 'sawtooth', gain: 0.06, slide: 120 });
   },
   beat(level) { tone(140 + level * 30, 0, 0.07, { type: 'triangle', gain: 0.05 + level * 0.01 }); },
-  pop() { burst(0, 0.4, 0.3); tone(120, 0, 0.45, { type: 'sawtooth', gain: 0.14, slide: -80 }); },
+  pop() { burst(0, 0.4, 0.3); tone(120, 0, 0.45, { type: 'sawtooth', gain: 0.14, slide: -80 });
+    // the howl: up, then a long fall
+    tone(290, 0.12, 0.4, { gain: 0.13, slide: 330 }); tone(620, 0.5, 0.8, { gain: 0.12, slide: -300 }); },
   win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.11, 0.26, { type: 'triangle' })); },
   join() { tone(740, 0, 0.07, { gain: 0.07 }); },
 };

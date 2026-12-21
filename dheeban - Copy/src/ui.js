@@ -1,6 +1,7 @@
 import { createNet } from './net.js';
 import { TURN_MIN, TURN_MAX, MAX_HEART_CAP, METER_STEP, MAX_METER_TARGET } from './engine.js';
 import { CATEGORIES } from './content.js';
+import { CHARACTERS, characterId, characterSvg, runnerSvg } from './characters.js';
 import { sounds, isMuted, setMuted, unlock } from './audio.js';
 import { dailyKey, dailyPrompts, judge, dailyStreak, dailyNumber, dailyGrid, msToNextDaily, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
 
@@ -153,10 +154,6 @@ const T = {
   more: 'أكثر',
 };
 
-const AVATARS = [
-  ['🐺', 'ذئب'], ['🦅', 'صقر'], ['🐪', 'جمل'], ['🦌', 'مها'], ['🐎', 'خيل أصيلة'], ['🦊', 'فنك'],
-  ['🦉', 'بومة'], ['🌙', 'هلال'], ['☕', 'دلّة'], ['🌴', 'نخلة'], ['🦂', 'عقرب'], ['🏜️', 'صحراء'],
-];
 const TURN_STEP = 5;
 
 // ---------- tiny DOM helpers (text always goes through textContent) ----------
@@ -175,15 +172,70 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const SVGNS = 'http://www.w3.org/2000/svg';
-function wolf(cls) {
+function wolf(cls, id = 'wolf', box = '0 0 180 196') {
   const s = document.createElementNS(SVGNS, 'svg');
   s.setAttribute('class', cls || '');
-  s.setAttribute('viewBox', '0 0 120 120');
+  s.setAttribute('viewBox', box);
   s.setAttribute('aria-hidden', 'true');
   const u = document.createElementNS(SVGNS, 'use');
-  u.setAttribute('href', '#wolf');
+  u.setAttribute('href', `#${id}`);
   s.append(u);
   return s;
+}
+// The player's character. The markup is static (looked up by id), never text from a peer.
+function face(avatar, cls = 'face') {
+  const el = h('span', { class: cls, 'aria-hidden': 'true' });
+  el.innerHTML = characterSvg(avatar);
+  return el;
+}
+const DUNES = {
+  far: '<path d="M0 130Q170 40 380 104Q560 156 760 66Q960 0 1200 96V220H0Z" fill="#A93A3C"/><path d="M760 66Q960 0 1200 96V220H640Q900 150 760 66Z" fill="#8A2C3B"/>',
+  near: '<path d="M0 60Q240 0 470 58Q760 130 1200 40V220H0Z" fill="url(#dh-sand)"/><path d="M250 26Q400 30 470 58Q760 130 1200 40V220H420Q520 120 250 26Z" fill="#6B2230" opacity=".62"/>',
+};
+function dune(which) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('class', `dune ${which}`);
+  s.setAttribute('viewBox', '0 0 1200 220');
+  s.setAttribute('preserveAspectRatio', 'none');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = DUNES[which];
+  return s;
+}
+// The chase under the question. The wolf closes in as the time runs out; an accepted answer
+// sends the runner ahead, further the rarer it was; when the time is up the wolf pounces.
+// It only shows what the game decided: it changes no timing or score.
+function chase() {
+  const lane = h('div', { class: 'lane' });
+  const hunter = wolf('hunter', 'runwolf', '0 0 224 134');
+  const pounce = h('div', { class: 'pounce' }, wolf());
+  const node = h('div', { class: 'wolf-stage', 'aria-hidden': 'true' }, h('i', { class: 'sun' }), dune('far'), dune('near'), lane, hunter);
+  const figure = (avatar, cls) => { const f = h('div', { class: `runner ${cls}` }); f.innerHTML = runnerSvg(avatar); return f; };
+  let who = null;
+  let cur = null;
+  return {
+    node,
+    pounceNode: pounce,
+    run(id, avatar) {
+      if (id === who) return;
+      who = id;
+      if (cur) cur.remove();
+      cur = id ? figure(avatar, 'enter') : null;
+      if (cur) lane.append(cur);
+    },
+    gap(ratio) { node.style.setProperty('--gap', Math.max(0, Math.min(1, ratio)).toFixed(3)); },
+    flee(avatar, tier) {
+      const f = figure(avatar, `flee t${tier}`);
+      f.append(h('i', { class: 'dust' }));
+      lane.append(f);
+      setTimeout(() => f.remove(), 1700);
+    },
+    pounce() {
+      pounce.classList.remove('go');
+      void pounce.offsetWidth;
+      pounce.classList.add('go');
+      setTimeout(() => pounce.classList.remove('go'), 1150);
+    },
+  };
 }
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -195,6 +247,9 @@ const app = document.getElementById('app');
 const statusEl = h('div', { class: 'stack', role: 'status', 'aria-live': 'polite' });
 const screenEl = h('div', { class: 'stack' });
 app.replaceChildren(statusEl, screenEl);
+// The desert behind every screen; body[data-scene] sets how much of it shows.
+app.before(h('div', { class: 'sky', 'aria-hidden': 'true' },
+  h('i', { class: 'stars' }), h('i', { class: 'sun' }), dune('far'), wolf('howler', 'howler', '0 0 170 210'), dune('near')));
 document.documentElement.lang = 'ar';
 document.documentElement.dir = 'rtl';
 
@@ -231,7 +286,7 @@ const PET = ['ذيب', 'صقر', 'فهد', 'نمر', 'غزال', 'وشق', 'ثع
 const starterNick = () => `${PET[Math.floor(Math.random() * PET.length)]} ${nf(10 + Math.floor(Math.random() * 90))}`;
 let profile = {
   nick: store.get('dh-nick') || starterNick(),
-  avatar: store.get('dh-avatar') || AVATARS[0][0],
+  avatar: store.get('dh-avatar') ? characterId(store.get('dh-avatar')) : CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id,
   pid: tabId(),
 };
 const home = {}; // refs to home screen elements
@@ -240,6 +295,7 @@ let G = null;    // refs to game screen elements
 
 function mount(key, node) {
   screenKey = key;
+  document.body.dataset.scene = key === 'home' ? 'home' : /:game$|^daily-q/.test(key) ? 'game' : 'room';
   screenEl.replaceChildren(node);
 }
 
@@ -272,7 +328,7 @@ function playerCard(p, v, { holder = false, showLives = false, showScore = false
   const s = v.state;
   const li = h('li', { class: ['player', holder ? 'holder' : '', p.id === v.me ? 'me' : '', showLives && !p.alive && !p.spectator ? 'out' : ''].join(' ').trim() });
   if (holder) li.append(wolf('wolf-badge'));
-  li.append(h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar));
+  li.append(face(p.avatar));
   const nick = h('span', { class: 'nick' }, p.nick);
   if (p.id === v.me) nick.append(h('span', { class: 'tag' }, T.you));
   if (p.id === v.me && v.isHost) nick.append(h('span', { class: 'tag host' }, T.host));
@@ -293,7 +349,7 @@ function playerCard(p, v, { holder = false, showLives = false, showScore = false
 function stripChip(p, v, holder) {
   const out = !p.alive && !p.spectator;
   const li = h('li', { class: ['chip-p', holder ? 'holder' : '', p.id === v.me ? 'me' : '', out || p.spectator ? 'out' : ''].join(' ').trim() },
-    h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+    face(p.avatar),
     h('span', { class: 'nick' }, p.nick),
     p.spectator ? h('span', { class: 'tag' }, T.spectatorTag) : out ? h('span', { class: 'tag' }, T.outTag)
       : p.away ? h('span', { class: 'tag' }, T.awayTag) : lifeDots(p.lives));
@@ -336,7 +392,7 @@ function setStatus() {
 
 function confetti(n = 40) {
   const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
-  const colors = ['#F4B942', '#2FD1C0', '#F3EFE6', '#FF6B4A'];
+  const colors = ['#FFB938', '#C4263A', '#FFF1DA', '#1C9A78'];
   for (let i = 0; i < n; i++) {
     const p = document.createElement('i');
     p.style.left = `${Math.random() * 100}%`;
@@ -401,15 +457,24 @@ function homeScreen() {
   home.info = h('p', { class: 'banner info' }, T.inviteInfo);
   home.info.hidden = !pendingCode;
 
+  const now = h('div', { class: 'char-now' });
+  const paintChar = () => now.replaceChildren(face(profile.avatar, 'face big'),
+    h('strong', { class: 'char-name', 'aria-live': 'polite' }, CHARACTERS.find((c) => c.id === profile.avatar).name));
+  paintChar();
   const avatars = h('div', { class: 'avatars', role: 'group', 'aria-label': T.avatarLabel });
-  for (const [emoji, label] of AVATARS) {
-    const b = h('button', { class: 'avatar-btn', type: 'button', 'aria-label': label, 'aria-pressed': String(profile.avatar === emoji) }, emoji);
+  for (const c of CHARACTERS) {
+    const b = h('button', { class: 'avatar-btn', type: 'button', 'aria-label': c.name, 'aria-pressed': String(profile.avatar === c.id) }, face(c.id, 'pic'));
     b.addEventListener('click', () => {
-      profile.avatar = emoji;
+      profile.avatar = c.id;
       for (const x of avatars.children) x.setAttribute('aria-pressed', String(x === b));
+      paintChar();
     });
     avatars.append(b);
   }
+  const identity = [
+    h('div', { class: 'who' }, now, h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick)),
+    h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
+  ];
 
   // Arriving from an invite link: only what is needed to get into that room.
   if (pendingCode) {
@@ -419,11 +484,10 @@ function homeScreen() {
     const skip = h('button', { class: 'btn ghost small', type: 'button', onclick: () => { pendingCode = ''; clearHash(); showHome(); } }, T.inviteSkip);
     const card = h('div', { class: 'stack' },
       topbar(false),
-      h('section', { class: 'card stack invite-card' },
+      h('section', { class: 'card stack sadu invite-card' },
         h('h2', null, T.inviteTitle(pendingCode)),
         h('p', { class: 'muted small' }, T.inviteSub),
-        h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick),
-        h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
+        identity,
         home.error,
         home.joinBtn,
         skip));
@@ -436,18 +500,17 @@ function homeScreen() {
     topbar(false),
     h('div', { class: 'home-grid' },
     h('div', { class: 'stack home-side' },
-    h('header', { class: 'hero' }, wolf(), h('h1', null, T.name), h('p', null, T.tagline)),
+    h('header', { class: 'hero' }, h('h1', null, T.name), h('p', null, T.tagline)),
     home.info),
     h('div', { class: 'stack' },
-    dailyCard(),
-    h('section', { class: 'card stack' },
-      h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick),
-      h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
+    h('section', { class: 'card stack sadu' },
+      identity,
       home.error,
       home.quick,
       h('p', { class: 'muted small quick-hint' }, T.quickHint),
       home.online,
       h('div', { class: 'row' }, home.priv, home.pub)),
+    dailyCard(),
     h('section', { class: 'card' },
       h('h2', null, T.joinTitle),
       h('div', { class: 'row' }, h('div', { class: 'grow' }, home.code), home.joinBtn)),
@@ -633,12 +696,12 @@ function lobbyScreen(v) {
   }
 
   const ready = s.players.length >= 2;
-  const startBtn = h('button', { class: 'btn', type: 'button', disabled: !ready, onclick: () => { unlock(); net.startGame(); } }, T.start);
+  const startBtn = h('button', { class: 'btn quick', type: 'button', disabled: !ready, onclick: () => { unlock(); net.startGame(); } }, T.start);
   return h('div', { class: 'stack' },
     topbar(true),
     h('div', { class: 'lobby-grid' },
       h('div', { class: 'stack' },
-        h('section', { class: 'card code-box' },
+        h('section', { class: 'code-box' },
           h('span', { class: 'muted' }, T.roomCode),
           h('div', { class: 'code-big ltr', 'aria-label': T.roomCode }, v.code),
           h('div', { class: 'row center' }, ...shareButtons(T.inviteShare(v.code), link, note, T.inviteFriends)),
@@ -646,10 +709,10 @@ function lobbyScreen(v) {
           linkBox, note),
         h('section', { class: 'card' }, h('h2', null, `${T.lobbyPlayers} (${nf(s.players.length)}/${nf(s.maxPlayers)})`), list)),
       h('div', { class: 'stack' },
-        settingsNode,
         v.isHost
-          ? h('div', { class: 'stack' }, startBtn, ready ? null : h('p', { class: 'muted' }, T.need2))
-          : h('p', { class: 'banner info' }, T.hostWaits))));
+          ? h('div', { class: 'stack' }, startBtn, ready ? null : h('p', { class: 'muted center-block' }, T.need2))
+          : h('p', { class: 'banner info' }, T.hostWaits),
+        settingsNode)));
 }
 
 // ---------- game ----------
@@ -659,12 +722,13 @@ function gameScreen(v) {
   r.cat = h('p', { class: 'kicker' });
   r.prompt = h('h2', { class: 'prompt' });
   r.turn = h('p', { class: 'turn' });
-  r.wolf = wolf('moon-wolf');
+  r.chase = chase();
   r.count = h('div', { class: 'countdown', hidden: true, 'aria-live': 'assertive' });
   r.alarm = h('p', { class: 'alarm', 'aria-live': 'polite' });
   r.fuse = h('i');
   r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn,
-    h('div', { class: 'wolf-stage' }, r.wolf), r.alarm, h('div', { class: 'fuse-line', 'aria-hidden': 'true' }, r.fuse), r.count);
+    r.chase.node,
+    h('div', { class: 'ground' }, r.alarm, h('div', { class: 'fuse-line', 'aria-hidden': 'true' }, r.fuse)), r.chase.pounceNode, r.count);
   r.input = h('input', {
     class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
     spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
@@ -736,6 +800,7 @@ function swellTick() {
   const left = Math.max(0, fuseAt - now) / 1000;
   const max = (st.settings && st.settings.turnMax) || 30;
   G.fuse.style.width = `${Math.min(100, (Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000 / max) * 100)}%`;
+  G.chase.gap((Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000) / max);
   let level = 0;
   if (!frozen) for (const t of STAGES) if (left <= t) level++;
   if (level !== lastLevel) {
@@ -773,6 +838,7 @@ function onLast(v, last) {
     if (mine) { G.input.value = ''; (last.tier === 3 ? sounds.rare : sounds.correct)(); if (last.tier === 3) confetti(24); }
     else sounds.pass();
     toast(`${T.ok(last.name, last.points)}${last.fast ? ` ${T.fast}` : ''}${last.lifeGained ? ` — ${T.spare(nickOf(s, last.by))}` : ''}`, 'ok');
+    { const p = s.players.find((x) => x.id === last.by); if (p) G.chase.flee(p.avatar, last.tier); }
     G.rarity.show(last.tier);
     if (!last.lifeGained) meterSegs.set(last.by, [...(meterSegs.get(last.by) || []), { tier: last.tier, amt: last.gain || last.points }]);
     else meterSegs.set(last.by, []);
@@ -788,6 +854,7 @@ function onLast(v, last) {
   } else if (last.type === 'pop') {
     sounds.pop();
     flashScreen();
+    G.chase.pounce();
     const n = nickOf(s, last.by);
     toast(last.eliminated ? `${T.popped(n)} ${T.eliminated(n)}` : T.popped(n), 'pop');
   }
@@ -820,6 +887,7 @@ function patchGame(v) {
   G.cat.textContent = s.round.category;
   G.prompt.textContent = s.round.prompt;
   G.turn.textContent = !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
+  G.chase.run(holder ? holder.id : null, holder && holder.avatar);
   if (s.turn !== lastHolder) { lastHolder = s.turn; lastLevel = -1; }
   setWaiting(!myTurn || Date.now() < freezeTo, s);
   G.strip.replaceChildren(...s.players.map((p) => stripChip(p, v, p.id === s.turn && s.phase === 'round')));
@@ -854,7 +922,7 @@ function resultsScreen(v) {
   const order = (s.ranking || []).map((id) => byId.get(id)).filter(Boolean);
   const spot = (p, cls, label) => p && h('div', { class: `spot ${cls}` },
     cls === 'first' ? h('span', { class: 'crown' }, T.champion) : null,
-    h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+    face(p.avatar),
     h('span', { class: 'nick' }, p.nick),
     h('span', { class: 'muted small' }, `${nf(p.score)} ${T.points}`));
   return h('div', { class: 'stack' },
@@ -864,7 +932,7 @@ function resultsScreen(v) {
     h('section', { class: 'card' },
       h('ol', { class: 'rank' }, order.map((p, i) => h('li', null,
         h('span', { class: 'no' }, nf(i + 1)),
-        h('span', { class: 'face', 'aria-hidden': 'true' }, p.avatar),
+        face(p.avatar),
         h('span', { class: 'nick' }, p.nick),
         h('strong', null, nf(p.score)))))),
     (() => {
@@ -976,7 +1044,7 @@ function showDaily() {
   if (rec) { showDailyResults(rec, false); return; }
   mount('daily-intro', h('div', { class: 'stack' },
     topbar(true, exitDaily, T.back),
-    h('section', { class: 'card stack daily-intro' },
+    h('section', { class: 'card stack sadu daily-intro' },
       wolf('daily-wolf'),
       h('h2', null, T.daily),
       h('p', { class: 'muted' }, dateLabel()),
@@ -1028,10 +1096,13 @@ function dailyScreen(p) {
   r.secs = h('span', { class: 'secs' });
   r.bar = h('i');
   r.timer = h('div', { class: 'timer', role: 'img', 'aria-label': T.secondsWord }, r.bar);
-  r.moon = h('section', { class: 'moon' },
+  r.chase = chase();
+  r.chase.run('me', profile.avatar);
+  r.moon = h('section', { class: 'moon', 'data-level': '0' },
     h('div', { class: 'row center' }, r.pill),
     h('p', { class: 'kicker' }, D.cur.category),
     h('h2', { class: 'prompt' }, p.text),
+    r.chase.node,
     h('div', { class: 'timer-row' }, r.timer, h('span', { class: 'secs-wrap' }, r.secs, ' ', T.secondsWord)));
   r.input = h('input', {
     class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
@@ -1058,6 +1129,7 @@ function dailyScreen(p) {
       (res.tier === 3 ? sounds.rare : sounds.correct)();
       if (res.tier === 3) confetti(20);
       dailyToast(`${res.name} +${nf(res.points)}${res.tier === 3 ? ` ${T.rare2}` : ''}`, 'ok');
+      r.chase.flee(profile.avatar, res.tier);
       r.rarity.show(res.tier);
       paintDaily();
     } else if (res.reason !== 'empty') {
@@ -1111,6 +1183,8 @@ function dailyTick() {
   const sec = Math.ceil(left / 1000);
   R.secs.textContent = nf(sec);
   R.timer.classList.toggle('low', left <= 5000);
+  R.chase.gap(left / (DAILY_SECONDS * 1000));
+  R.moon.dataset.level = String(STAGES.filter((t) => left <= t * 1000).length);
   if (left <= 5000 && left > 0 && sec !== D.lastSec) { D.lastSec = sec; sounds.tick(); }
   if (left <= 0) { sounds.pop(); endQuestion(); }
 }

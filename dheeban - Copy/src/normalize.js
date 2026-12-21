@@ -69,6 +69,8 @@ function latinSkeleton(s) {
   }).join('').replace(/(.)\1+/g, '$1');
 }
 
+const opensWithVowel = (s) => /^[aeiou\u0627\u0639]/.test(s);
+
 // ---------- similarity ----------
 // Edit distance where swapping two neighbouring letters counts as one typo (optimal string alignment).
 export function lev(a, b) {
@@ -156,6 +158,9 @@ export function matchAnswer(input, entries, used) {
     for (const k of formsOf(e).compact) {
       const n = Array.from(k).length;
       if (Math.abs(n - klen) > allowedTypos(n)) continue;
+      // Few people miss the first letter of a short word: a different one is a different word
+      // (two swapped letters are still a slip).
+      if (n <= 5 && k[0] !== compact[0] && !(k[0] === compact[1] && k[1] === compact[0])) continue;
       const x = lev(compact, k);
       if (x <= allowedTypos(n)) d = Math.min(d, x);
     }
@@ -194,6 +199,8 @@ export function matchAnswer(input, entries, used) {
       const k = f.skel[i];
       const n = Array.from(k).length;
       if (n < 3) continue;
+      // Three consonants say little on their own, so an opening vowel must be there on both sides.
+      if (n === 3 && opensWithVowel(key) !== opensWithVowel(f.keys[i])) continue;
       const x = lev(sk, k);
       if (x === 0 || (x === 1 && Math.min(n, slen) >= 5)) d = Math.min(d, x);
     }

@@ -35,7 +35,7 @@ const bodyPart = tpl.slice(cut).replace('<script>\n/*SCRIPT*/\n</script>', () =>
 const desc = 'لعبة جماعية عربية مباشرة: مرّر الذئب بإجابة جديدة قبل أن ينفجر الفتيل. العب مع أصدقائك في غرفة خاصة أو عامة، أو جرّب التحدي اليومي وحدك.';
 const meta = `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0A1128">
+<meta name="theme-color" content="#4A1742">
 <meta name="description" content="${desc}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ذيبان">
@@ -48,7 +48,7 @@ const meta = `<meta charset="utf-8">
 mkdirSync('public', { recursive: true });
 writeFileSync('public/index.html', `<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n${meta}\n${headPart}</head>\n<body>\n${bodyPart}</body>\n</html>\n`);
 
-const defs = tpl.match(/<mask id="dh-cut">[\s\S]*?<\/mask>/)[0];
+const half = tpl.match(/<g id="dh-half">[\s\S]*?<\/g>/)[0];
 const sym = tpl.match(/<symbol id="wolf"[^>]*>([\s\S]*?)<\/symbol>/)[1];
-writeFileSync('public/icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs>${defs}</defs>${sym}</svg>\n`);
+writeFileSync('public/icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -112 220 220"><defs>${half}</defs><rect x="-110" y="-112" width="220" height="220" rx="52" fill="#E0553F"/><circle r="84" cy="-6" fill="#FFB938"/>${sym}</svg>\n`);
 console.log(`built public/index.html ${(Buffer.byteLength(readFileSync('public/index.html')) / 1024).toFixed(0)} KB`);

@@ -6,6 +6,7 @@
 import { normalizeAr } from './normalize.js';
 import * as more from './content-more.js';
 import * as glob from './content-global.js';
+import * as extra from './content-extra.js';
 import { EN } from './english.js';
 
 const enMap = new Map();
@@ -652,20 +653,23 @@ export const CATEGORIES = [
     id: 'food',
     title: 'الأكل والمشروبات',
     prompts: [
-      prompt('food-dishes', 'اذكر أكلة من أي مطبخ في العالم', glob.worldDishes, dishes),
+      prompt('food-dishes', 'اذكر أكلة من أي مطبخ في العالم', glob.worldDishes, dishes, glob.worldSweets, sweets),
       prompt('food-sweets', 'اذكر حلى أو حلوى', glob.worldSweets, sweets),
       prompt('food-drinks', 'اذكر مشروباً', glob.worldDrinks, drinks),
       prompt('food-fruits', 'اذكر فاكهة أو خضار', glob.fruitsVeg),
+      prompt('food-spices', 'اذكر بهارات أو صوص أو منكّه', extra.spices),
+      prompt('food-restaurants', 'اذكر مطعماً أو كوفي مشهور', extra.restaurants),
     ],
   },
   {
     id: 'animals',
     title: 'الحيوانات',
     prompts: [
-      prompt('animals-mammals', 'اذكر حيواناً (ثديياً)', glob.worldAnimals, mammals),
+      prompt('animals-mammals', 'اذكر أي حيوان', glob.worldAnimals, mammals, extra.moreAnimals, birds, glob.worldBirds, reptiles, glob.worldBugs, sea, glob.worldSea),
       prompt('animals-birds', 'اذكر طائراً', birds, glob.worldBirds),
       prompt('animals-reptiles', 'اذكر زاحفاً أو حشرة أو برمائياً', reptiles, glob.worldBugs),
       prompt('animals-sea', 'اذكر كائناً بحرياً', sea, glob.worldSea),
+      prompt('animals-plants', 'اذكر نباتاً أو زهرة أو شجرة', extra.plants, glob.fruitsVeg),
     ],
   },
   {
@@ -675,7 +679,7 @@ export const CATEGORIES = [
       prompt('geo-countries', 'اذكر دولة من دول العالم', more.countries, glob.moreCountries),
       prompt('geo-capitals', 'اذكر عاصمة دولة', more.capitals, glob.moreCapitals),
       prompt('geo-nature', 'اذكر نهراً أو بحراً أو محيطاً أو جبلاً أو صحراء', more.nature),
-      prompt('geo-cities', 'اذكر مدينة في العالم', more.worldCities, cities),
+      prompt('geo-cities', 'اذكر مدينة في العالم', more.worldCities, cities, more.capitals, glob.moreCapitals, extra.saudiCities),
       prompt('geo-landmarks', 'اذكر معلماً سياحياً أو أثرياً في العالم', glob.worldLandmarks, landmarks),
     ],
   },
@@ -684,23 +688,24 @@ export const CATEGORIES = [
     title: 'ثقافة عامة',
     prompts: [
       prompt('culture-people', 'اذكر شخصية مشهورة: عالم أو مخترع أو أديب أو قائد تاريخي', glob.famousPeople, writers),
-      prompt('culture-items', 'اذكر شيئاً تجده في البيت', glob.houseItems, items),
-      prompt('culture-jobs', 'اذكر مهنة أو وظيفة', glob.jobs),
-      prompt('culture-body', 'اذكر عضواً أو جزءاً من جسم الإنسان', glob.bodyParts),
-      prompt('culture-languages', 'اذكر لغة', glob.languages),
-      prompt('culture-instruments', 'اذكر آلة موسيقية', glob.instruments),
+      prompt('culture-items', 'اذكر شيئاً تجده في البيت', glob.houseItems, items, extra.moreItems, extra.kitchen),
+      prompt('culture-jobs', 'اذكر مهنة أو وظيفة', glob.jobs, extra.moreJobs),
+      prompt('culture-body', 'اذكر عضواً أو جزءاً من جسم الإنسان', glob.bodyParts, extra.moreBody),
+      prompt('culture-languages', 'اذكر لغة', glob.languages, extra.moreLanguages),
+      prompt('culture-instruments', 'اذكر آلة موسيقية', glob.instruments, extra.moreInstruments),
+      prompt('culture-currencies', 'اذكر عملة', extra.currencies),
     ],
   },
   {
     id: 'general',
     title: 'رياضة وتقنية وماركات',
     prompts: [
-      prompt('gen-sports', 'اذكر رياضة', glob.sports),
-      prompt('gen-football', 'اذكر لاعب كرة قدم مشهوراً', more.footballers),
-      prompt('gen-clubs', 'اذكر نادياً أو منتخباً في كرة القدم', more.clubs),
+      prompt('gen-sports', 'اذكر رياضة', glob.sports, extra.moreSports),
+      prompt('gen-football', 'اذكر لاعب كرة قدم مشهوراً', more.footballers, extra.moreFootballers),
+      prompt('gen-clubs', 'اذكر نادياً أو منتخباً في كرة القدم', more.clubs, extra.moreClubs),
       prompt('gen-cars', 'اذكر ماركة سيارات', more.cars),
-      prompt('gen-brands', 'اذكر ماركة أو علامة تجارية مشهورة (غير السيارات)', glob.brands),
-      prompt('gen-tech', 'اذكر تطبيقاً أو شركة أو لعبة إلكترونية', more.tech),
+      prompt('gen-brands', 'اذكر ماركة أو علامة تجارية مشهورة', glob.brands, extra.moreBrands, extra.restaurants, more.cars, more.tech, extra.moreTech),
+      prompt('gen-tech', 'اذكر تطبيقاً أو شركة تقنية أو لعبة إلكترونية', more.tech, extra.moreTech, extra.videoGames),
       prompt('gen-science', 'اذكر كوكباً أو عنصراً كيميائياً', more.science),
     ],
   },
@@ -708,20 +713,67 @@ export const CATEGORIES = [
     id: 'world',
     title: 'أفلام ومسلسلات عالمية',
     prompts: [
-      prompt('world-films', 'اذكر فيلماً أجنبياً مشهوراً', more.worldFilms),
-      prompt('world-series', 'اذكر مسلسلاً أجنبياً', more.worldSeries),
+      prompt('world-films', 'اذكر فيلماً أجنبياً مشهوراً', more.worldFilms, extra.moreFilms),
+      prompt('world-series', 'اذكر مسلسلاً أجنبياً', more.worldSeries, extra.moreSeries),
       prompt('world-turkish', 'اذكر مسلسلاً تركياً أو كورياً', more.turkishKorean),
-      prompt('world-cartoons', 'اذكر شخصية كرتونية أو أنمي', more.cartoons),
-      prompt('world-actors', 'اذكر ممثلاً أو ممثلة عالمية', more.worldActors),
+      prompt('world-cartoons', 'اذكر شخصية كرتونية أو أنمي', more.cartoons, extra.moreCartoons),
+      prompt('world-actors', 'اذكر ممثلاً أو ممثلة عالمية', more.worldActors, extra.moreActors),
     ],
   },
   {
     id: 'movies',
     title: 'أفلام ومسلسلات عربية',
     prompts: [
-      prompt('movies-series', 'اذكر مسلسلاً عربياً', series),
+      prompt('movies-series', 'اذكر مسلسلاً عربياً', series, extra.moreArabSeries),
       prompt('movies-films', 'اذكر فيلماً عربياً', films),
       prompt('movies-actors', 'اذكر ممثلاً أو ممثلة عربية', actors),
+    ],
+  },
+  {
+    id: 'khaleej',
+    title: 'سعودي وخليجي',
+    prompts: [
+      prompt('kh-cities', 'اذكر مدينة أو محافظة سعودية', extra.saudiCities),
+      prompt('kh-kashta', 'اذكر شيئاً تاخذه معك للبر', extra.kashta),
+      prompt('kh-players', 'اذكر لاعباً لعب في الدوري السعودي', extra.saudiPlayers),
+    ],
+  },
+  {
+    id: 'names',
+    title: 'أسماء',
+    prompts: [
+      prompt('names-boys', 'اذكر اسم ولد', extra.boyNames),
+      prompt('names-girls', 'اذكر اسم بنت', extra.girlNames),
+    ],
+  },
+  {
+    id: 'life',
+    title: 'حياتنا اليومية',
+    prompts: [
+      prompt('life-clothes', 'اذكر شيئاً تلبسه', extra.clothes),
+      prompt('life-school', 'اذكر شيئاً تلقاه في المدرسة', extra.school),
+      prompt('life-kitchen', 'اذكر شيئاً تلقاه في المطبخ', extra.kitchen),
+      prompt('life-car', 'اذكر شيئاً في السيارة', extra.carParts),
+      prompt('life-hospital', 'اذكر شيئاً تلقاه في المستشفى', extra.hospital),
+      prompt('life-transport', 'اذكر وسيلة نقل', extra.transport),
+      prompt('life-colors', 'اذكر لوناً', extra.colors),
+    ],
+  },
+  {
+    id: 'music',
+    title: 'فن وغناء',
+    prompts: [
+      prompt('music-arab', 'اذكر مطرباً أو مطربة عربية', extra.singers),
+      prompt('music-world', 'اذكر مغنياً أو فرقة أجنبية', extra.worldSingers),
+    ],
+  },
+  {
+    id: 'games',
+    title: 'ألعاب وأبطال',
+    prompts: [
+      prompt('games-video', 'اذكر لعبة فيديو أو جوال', extra.videoGames),
+      prompt('games-folk', 'اذكر لعبة ورق أو طاولة أو لعبة شعبية', extra.folkGames),
+      prompt('games-heroes', 'اذكر بطلاً خارقاً أو شريراً', extra.heroes),
     ],
   },
 ];

@@ -1,20 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><mask id="dh-cut">
-      <rect width="120" height="120" fill="#fff"/>
-      <circle cx="84" cy="42" r="38" fill="#000"/>
-    </mask></defs>
-      <circle cx="60" cy="60" r="56" fill="#111B3D" stroke="#2B3C73" stroke-width="2"/>
-      <circle cx="54" cy="66" r="46" fill="#2FD1C0" mask="url(#dh-cut)"/>
-      <polygon points="26,8 45,34 75,34 94,8 100,46 110,62 104,68 108,82 92,84 72,108 60,113 48,108 28,84 12,82 16,68 10,62 20,46" fill="#F4B942"/>
-      <polygon points="20,46 40,60 28,84 12,82 16,68 10,62" fill="#C98A12"/>
-      <polygon points="100,46 80,60 92,84 108,82 104,68 110,62" fill="#C98A12"/>
-      <polygon points="31,19 44,37 33,44" fill="#0A1128"/>
-      <polygon points="89,19 76,37 87,44" fill="#0A1128"/>
-      <polygon points="60,38 51,58 60,53 69,58" fill="#C98A12"/>
-      <polygon points="60,62 45,84 50,101 60,108 70,101 75,84" fill="#FFE2A0"/>
-      <polygon points="34,53 53,59 40,66" fill="#0A1128"/>
-      <polygon points="86,53 67,59 80,66" fill="#0A1128"/>
-      <polygon points="39,56 50,59 42,62" fill="#2FD1C0"/>
-      <polygon points="81,56 70,59 78,62" fill="#2FD1C0"/>
-      <polygon points="52,85 68,85 60,96" fill="#0A1128"/>
-      <path d="M60 96 L60 103 M52 104 Q60 108 68 104" stroke="#0A1128" stroke-width="2" fill="none" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -112 220 220"><defs><g id="dh-half">
+      <path d="M12 -40L42 -80L62 -20Z" fill="#6B4650"/><path d="M28 -42L42 -64L53 -30Z" fill="#2E1136"/>
+      <path d="M0 -50L20 -48L58 -28L64 0L84 20L68 22L78 42L58 42L56 60L38 58L26 72L0 76Z" fill="#A98672"/>
+      <path d="M58 -28L64 0L84 20L68 22L78 42L58 42L56 60L38 58L26 72L36 34L52 10Z" fill="#7B5557"/>
+      <path d="M0 -50L10 -48L15 -14L17 14L0 18Z" fill="#CDAA8C"/>
+      <path d="M14 8L32 16L48 16L40 34L38 58L26 72L0 76L0 10Z" fill="#F1DCC2"/>
+      <path d="M0 6L13 8L19 24L22 46L14 58L0 60Z" fill="#FFF3E0"/>
+      <path d="M7 -14L52 -30L48 -12L14 3Z" fill="#4E2A3E"/>
+    </g></defs><rect x="-110" y="-112" width="220" height="220" rx="52" fill="#E0553F"/><circle r="84" cy="-6" fill="#FFB938"/>
+      <use href="#dh-half"/><use href="#dh-half" transform="scale(-1 1)"/>
+      <g style="opacity:var(--open,0)">
+        <path d="M-24 38L24 38L20 76L0 90L-20 76Z" fill="#FFE3B8"/><path d="M-18 40L18 40L14 72L0 80L-14 72Z" fill="#7A1020"/>
+        <path d="M-9 66Q0 56 9 66L6 75L0 78L-6 75Z" fill="#E8566A"/>
+        <path d="M-17 40L-9 40L-13 55ZM17 40L9 40L13 55ZM-12 73L-8 73L-10 63ZM12 73L8 73L10 63Z" fill="#fff"/>
+      </g>
+      <g style="opacity:calc(1 - var(--open,0))" fill="none" stroke="#2E1136" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M0 34V44M-17 47Q-8 53 0 44Q8 53 17 47"/></g>
+      <path d="M-15 20L15 20L9 33L0 38L-9 33Z" fill="#2E1136"/><path d="M-9 22.500L4 22.500L1 25.500L-6 25.500Z" fill="#8B6A93"/>
+      <g fill="#2E1136"><path d="M12 2L43 -13L36 5L20 9Z"/><path d="M-12 2L-43 -13L-36 5L-20 9Z"/></g>
+      <g style="fill:var(--eye,#FFC44D)"><path d="M17 2L39 -9L34 3L21 6.500Z"/><path d="M-17 2L-39 -9L-34 3L-21 6.500Z"/></g>
+      <g fill="#2E1136"><ellipse cx="28.500" cy="-1" rx="2.600" ry="5"/><ellipse cx="-28.500" cy="-1" rx="2.600" ry="5"/></g>
     </svg>
