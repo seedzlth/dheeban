@@ -387,3 +387,8 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .moon .moon-wolf, .moon[data-level] .moon-wolf, .moon[data-level="5"] { animation: none; } }
 .moon .countdown { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 17, 40, 0.72); font-size: 4rem; font-weight: 700; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .moon .moon-wolf { transition: none; } .moon[data-level="5"] .moon-wolf { animation: none; } }
+
+/* ---------- quick play ---------- */
+.btn.quick { width: 100%; font-size: 1.25rem; padding-block: 16px; background: linear-gradient(90deg, var(--gold), #ffd27a); box-shadow: 0 8px 28px rgba(244, 185, 66, 0.35); }
+.btn.quick:not(:disabled):hover { filter: brightness(1.06); }
+.quick-hint { text-align: center; margin: 0; }

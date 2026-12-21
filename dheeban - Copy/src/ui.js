@@ -12,6 +12,9 @@ const T = {
   nickLabel: 'اسمك المستعار',
   nickPh: 'اكتب اسمك',
   avatarLabel: 'اختر شخصيتك',
+  quickPlay: 'العب الحين',
+  quickHint: 'يدخلك غرفة عامة فيها ناس ينتظرون، أو يفتح لك غرفة جديدة.',
+  quickSearching: 'ندوّر لك على غرفة…',
   createPrivate: 'غرفة خاصة',
   createPublic: 'غرفة عامة',
   joinTitle: 'الانضمام إلى غرفة',
@@ -336,6 +339,7 @@ function homeScreen() {
   });
   home.code.addEventListener('input', () => { home.code.value = home.code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
   home.code.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); begin('join', home.code.value); } });
+  home.quick = h('button', { class: 'btn quick', type: 'button', onclick: () => begin('quick') }, T.quickPlay);
   home.priv = h('button', { class: 'btn grow', type: 'button', onclick: () => begin('private') }, T.createPrivate);
   home.pub = h('button', { class: 'btn alt grow', type: 'button', onclick: () => begin('public') }, T.createPublic);
   home.joinBtn = h('button', { class: 'btn alt', type: 'button', onclick: () => begin('join', home.code.value) }, T.join);
@@ -365,6 +369,8 @@ function homeScreen() {
       h('div', { class: 'field' }, h('label', { for: 'nick' }, T.nickLabel), home.nick),
       h('div', { class: 'field' }, h('span', { class: 'muted small' }, T.avatarLabel), avatars),
       home.error,
+      home.quick,
+      h('p', { class: 'muted small quick-hint' }, T.quickHint),
       h('div', { class: 'row' }, home.priv, home.pub)),
     h('section', { class: 'card' },
       h('h2', null, T.joinTitle),
@@ -378,7 +384,8 @@ function homeScreen() {
 function paintHome() {
   if (!home.priv) return;
   const off = conn !== 'ok';
-  for (const b of [home.priv, home.pub, home.joinBtn]) b.disabled = off;
+  for (const b of [home.quick, home.priv, home.pub, home.joinBtn]) b.disabled = off;
+  home.quick.textContent = T.quickPlay;
 }
 
 function renderPublic(list) {
@@ -404,9 +411,11 @@ async function begin(kind, code) {
   store.set('dh-avatar', profile.avatar);
   home.error.textContent = '';
   unlock();
-  const buttons = [home.priv, home.pub, home.joinBtn];
+  const buttons = [home.quick, home.priv, home.pub, home.joinBtn];
   buttons.forEach((b) => { b.disabled = true; });
-  const res = kind === 'join'
+  const res = kind === 'quick'
+    ? await quickPlay()
+    : kind === 'join'
     ? await net.joinRoom(code, profile)
     : await net.createRoom({ categories: CATEGORIES.map((c) => c.id) }, profile, { isPublic: kind === 'public' });
   if (!res.ok) {
@@ -415,6 +424,27 @@ async function begin(kind, code) {
     return;
   }
   pendingCode = '';
+}
+
+// Quick play: join the fullest public room that is still waiting and has a seat;
+// if none works, open a new public room for others to find.
+const waitingRooms = () => net.listPublic()
+  .filter((r) => r.phase === 'lobby' && r.count < r.max)
+  .sort((a, b) => b.count - a.count);
+async function quickPlay() {
+  home.quick.textContent = T.quickSearching;
+  const tried = new Set();
+  for (let pass = 0; pass < 2; pass++) {
+    for (const r of waitingRooms()) {
+      if (tried.has(r.code)) continue;
+      tried.add(r.code);
+      const res = await net.joinRoom(r.code, profile);
+      if (res.ok) return res;
+    }
+    // Two people pressing at the same moment should end up together: wait a little, look again.
+    if (pass === 0) await new Promise((ok) => setTimeout(ok, 400 + Math.random() * 900));
+  }
+  return net.createRoom({ categories: CATEGORIES.map((c) => c.id) }, profile, { isPublic: true });
 }
 
 function handleHash() {
