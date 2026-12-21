@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGame, addPlayer, removePlayer, restoreGame, start, submit, tick, configure, publicState, rematch,
-  COUNTDOWN_MS, POP_FREEZE_MS, CATEGORY_THRESHOLD, METER_BY_TIER,
+  COUNTDOWN_MS, POP_FREEZE_MS, CATEGORY_THRESHOLD, METER_BY_TIER, vote, rekey,
 } from '../src/engine.js';
 
 function game(settings = {}, n = 3) {
   const g = createGame(settings, () => 0.5);
-  for (let i = 0; i < n; i++) addPlayer(g, { id: 'abc'[i], nick: 'ABC'[i] });
+  for (let i = 0; i < n; i++) addPlayer(g, { id: 'abcde'[i], nick: 'ABCDE'[i] });
   start(g, 0);
   return g;
 }
@@ -163,4 +163,60 @@ test('daily challenge turns over at midnight Riyadh time and shares as squares',
   assert.equal(dailyNumber('2026-12-22'), 22);
   assert.equal(msToNextDaily(Date.UTC(2026, 11, 21, 20, 0)), 3600000);
   assert.deepEqual(dailyGrid([{ tiers: [1, 3] }, { tiers: [] }, { tiers: [2] }]), ['🟩🟪', '⬛', '🟨']);
+});
+
+// play until the current holder is out of the game
+function knockOut(g) {
+  const id = g.turn;
+  g.players.find((p) => p.id === id).lives = 1;
+  tick(g, g.fuseEnd);
+  return id;
+}
+
+test('a knocked-out player picks the category of the next question, once', () => {
+  const g = game();
+  const out = knockOut(g);
+  const want = g.bank.find((c) => c.id !== g.category.id).id;
+  assert.equal(vote(g, out, want), true);
+  assert.equal(publicState(g).votes[out], want);
+  tick(g, g.fuseEnd);
+  assert.equal(g.category.id, want);
+  assert.deepEqual(publicState(g).votes, {});
+});
+
+test('only knocked-out players may pick, and only an enabled category', () => {
+  const g = game({ categories: ['food', 'animals'] });
+  assert.equal(vote(g, g.turn, 'food'), false);
+  const out = knockOut(g);
+  assert.equal(vote(g, out, 'geo'), false);
+  addPlayer(g, { id: 'z', nick: 'Z' });
+  assert.equal(vote(g, 'z', 'food'), false);
+});
+
+test('the most picked category wins, and a pick follows its player to a new connection', () => {
+  const g = game({}, 5);
+  const outs = [knockOut(g), knockOut(g), knockOut(g)];
+  const [x, y] = g.bank.filter((c) => c.id !== g.category.id).map((c) => c.id);
+  vote(g, outs[0], x);
+  vote(g, outs[1], y);
+  vote(g, outs[2], y);
+  rekey(g, outs[2], 'new', g.clock);
+  assert.equal(publicState(g).votes.new, y);
+  tick(g, g.fuseEnd);
+  assert.equal(g.category.id, y);
+});
+
+test('an answer within 3 s of getting the wolf fills the meter by half as much again', () => {
+  const g = game();
+  const first = g.players.find((p) => p.id === g.turn);
+  const a = fresh(g);
+  submit(g, first.id, a.names[0], COUNTDOWN_MS + 3000);
+  assert.equal(first.meter, METER_BY_TIER[a.tier] * 1.5);
+  assert.equal(first.score, METER_BY_TIER[a.tier]);
+  assert.equal(g.last.fast, true);
+  const second = g.players.find((p) => p.id === g.turn);
+  const b = fresh(g);
+  submit(g, second.id, b.names[0], COUNTDOWN_MS + 3000 + 3001);
+  assert.equal(second.meter, METER_BY_TIER[b.tier]);
+  assert.equal(g.last.fast, false);
 });

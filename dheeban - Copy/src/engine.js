@@ -5,6 +5,8 @@
 //   and a new fuse start, after a short freeze
 // - after a number of accepted answers the question changes too
 // - each answer fills the player's meter (rarer = more); a full meter gives a heart
+// - a knocked-out player picks the category of the next question (most picked wins)
+// - an answer within FAST_MS of getting the wolf fills the meter by FAST_BONUS
 // - one game per match: the last player standing wins
 import { CATEGORIES } from './content.js';
 import { matchAnswer } from './normalize.js';
@@ -23,6 +25,8 @@ export const MAX_METER_TARGET = 5000;
 export const METER_BY_TIER = { 1: 10, 2: 30, 3: 60 };
 export const POINTS = METER_BY_TIER;
 export const CATEGORY_THRESHOLD = 8;
+export const FAST_MS = 3000;
+export const FAST_BONUS = 1.5;
 export const COUNTDOWN_MS = 3000;
 export const POP_FREEZE_MS = 1500;
 export const CATEGORY_SWAP_MS = 1300;
@@ -72,6 +76,8 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
     promptNo: 0,
     why: null,
     turn: null,
+    turnAt: null, // when the holder could first answer (for the speed bonus)
+    votes: {},    // knocked-out player id -> category id for the next question
     fuseEnd: null,
     freezeUntil: 0,
     wait: null,
@@ -118,13 +124,38 @@ function freeze(g, now, ms, kind) {
   g.wait = { kind, ms, seq: g.seq + 1 };
 }
 
+// The category most knocked-out players picked (a tie is settled by chance), or null.
+function votedCategory(g) {
+  const count = new Map();
+  for (const c of Object.values(g.votes)) count.set(c, (count.get(c) || 0) + 1);
+  if (!count.size) return null;
+  const best = Math.max(...count.values());
+  const top = [...count.keys()].filter((c) => count.get(c) === best);
+  return top[Math.floor(g.rng() * top.length) % top.length];
+}
+
+// Only players who are out of a running game choose; spectators do not.
+export function vote(g, id, categoryId) {
+  const p = player(g, id);
+  if (g.phase !== 'round' || !p || p.alive || p.spectator || !g.settings.categories.includes(categoryId)) return false;
+  if (g.votes[id] !== categoryId) { g.votes = { ...g.votes, [id]: categoryId }; bump(g); }
+  return true;
+}
+
 function pickPrompt(g, why) {
-  const pool = g.bank
+  let pool = g.bank
     .filter((c) => g.settings.categories.includes(c.id))
     .flatMap((c) => c.prompts.map((p) => ({ p, c })));
   const cur = g.prompt ? g.prompt.id : null;
+  const want = votedCategory(g);
+  g.votes = {};
+  const wanted = pool.filter(({ p, c }) => c.id === want && p.id !== cur);
+  if (wanted.length) pool = wanted;
   let fresh = pool.filter(({ p }) => !g.usedPromptIds.includes(p.id) && p.id !== cur);
-  if (!fresh.length) { g.usedPromptIds = []; fresh = pool.filter(({ p }) => p.id !== cur); }
+  if (!fresh.length) {
+    if (!wanted.length) g.usedPromptIds = [];
+    fresh = pool.filter(({ p }) => p.id !== cur);
+  }
   if (!fresh.length) fresh = pool;
   const { p, c } = fresh[Math.floor(g.rng() * fresh.length) % fresh.length];
   g.usedPromptIds.push(p.id);
@@ -179,12 +210,14 @@ export function removePlayer(g, id, now = g.clock) {
   const successor = wasHolder ? nextAliveAfter(g, id) : null;
   p.alive = false;
   g.players.splice(g.players.indexOf(p), 1);
+  delete g.votes[id];
   bump(g);
   if (g.phase !== 'round') return;
   if (alive(g).length <= 1) return finish(g);
   if (wasHolder) {
     g.turn = successor;
     passFuse(g, g.clock);
+    g.turnAt = Math.max(g.clock, g.freezeUntil);
   }
 }
 
@@ -194,6 +227,7 @@ export function start(g, now) {
   g.clock = now;
   g.usedPromptIds = [];
   g.prompt = null;
+  g.votes = {};
   pickPrompt(g, 'start');
   for (const p of g.players) {
     Object.assign(p, { spectator: false, alive: true, lives: g.settings.lives, score: 0, meter: 0, answers: 0, pops: 0, place: null });
@@ -203,6 +237,7 @@ export function start(g, now) {
   g.phase = 'round';
   g.turn = g.players[(g.gameNo - 1) % g.players.length].id;
   freeze(g, now, COUNTDOWN_MS, 'countdown');
+  g.turnAt = g.freezeUntil;
   g.fuseEnd = g.freezeUntil + newFuseMs(g);
   bump(g);
   return true;
@@ -233,7 +268,7 @@ export function setAway(g, id, away, now = g.clock) {
   p.away = !!away;
   if (p.away && g.phase === 'round' && g.turn === id) {
     const next = nextAliveAfter(g, id);
-    if (next && next !== id) { g.turn = next; passFuse(g, g.clock); }
+    if (next && next !== id) { g.turn = next; passFuse(g, g.clock); g.turnAt = Math.max(g.clock, g.freezeUntil); }
   }
   bump(g);
   return true;
@@ -245,6 +280,7 @@ export function rekey(g, oldId, newId, now = g.clock) {
   if (!p || player(g, newId)) return false;
   p.id = newId;
   if (g.turn === oldId) g.turn = newId;
+  if (g.votes[oldId]) { g.votes[newId] = g.votes[oldId]; delete g.votes[oldId]; }
   if (g.result && g.result.winnerId === oldId) g.result.winnerId = newId;
   setAway(g, newId, false, now);
   bump(g);
@@ -261,6 +297,7 @@ export function rematch(g) {
   g.used = [];
   g.usedNames = [];
   g.turn = null;
+  g.votes = {};
   g.fuseEnd = null;
   g.wait = null;
   g.last = null;
@@ -286,6 +323,7 @@ function resolvePop(g, now) {
   g.turn = nextAliveAfter(g, p.id);
   pickPrompt(g, 'pop');
   freeze(g, now, POP_FREEZE_MS, 'pop');
+  g.turnAt = g.freezeUntil;
   g.fuseEnd = g.freezeUntil + newFuseMs(g);
   bump(g);
 }
@@ -316,7 +354,9 @@ export function submit(g, id, text, now) {
   const target = g.settings.meterTarget;
   p.score += points;
   p.answers += 1;
-  p.meter += points;
+  const fast = g.turnAt != null && now - g.turnAt <= FAST_MS;
+  const gain = fast ? Math.round(points * FAST_BONUS) : points;
+  p.meter += gain;
   let lifeGained = false;
   if (p.meter >= target && p.lives < g.settings.maxLives) {
     p.lives += 1;
@@ -326,7 +366,7 @@ export function submit(g, id, text, now) {
   p.meter = Math.min(target, p.meter);
   g.used.push(entry.id);
   g.usedNames.push(entry.names[0]);
-  g.last = { type: 'answer', by: id, name: entry.names[0], tier: entry.tier, points, lifeGained, seq: g.seq + 1 };
+  g.last = { type: 'answer', by: id, name: entry.names[0], tier: entry.tier, points, gain, fast, lifeGained, seq: g.seq + 1 };
   passFuse(g, now);
   g.turn = nextAliveAfter(g, id);
   if (g.used.length >= threshold(g)) {
@@ -334,6 +374,7 @@ export function submit(g, id, text, now) {
     freeze(g, now, CATEGORY_SWAP_MS, 'swap');
     g.fuseEnd += CATEGORY_SWAP_MS;
   }
+  g.turnAt = Math.max(now, g.freezeUntil);
   bump(g);
   return { ok: true, points, lifeGained, tier: entry.tier, name: entry.names[0] };
 }
@@ -359,6 +400,7 @@ export function publicState(g) {
     })),
     turn: g.turn,
     used: g.usedNames.slice(),
+    votes: { ...g.votes },
     last: g.last,
     wait: g.wait,
     fuseLeft: g.phase === 'round' && g.fuseEnd != null ? Math.max(0, g.fuseEnd - g.clock) : null,
@@ -395,6 +437,7 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   g.seq = st.seq || 0;
   g.players = st.players.map((p) => ({ meter: 0, answers: 0, pops: 0, place: null, away: false, ...p }));
   g.turn = st.turn;
+  g.votes = { ...(st.votes || {}) };
   g.last = st.last;
   g.result = st.result;
   g.kicked = Array.isArray(st.kicked) ? st.kicked.slice(-20) : [];

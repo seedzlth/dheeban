@@ -1,7 +1,7 @@
 import { CATEGORIES } from './content.js';
 import {
   createGame, addPlayer, removePlayer, start, submit, tick, nextRound, rematch as engineRematch,
-  publicState, configure, restoreGame, setAway, rekey, kick, refuse, MAX_PLAYERS, AWAY_GRACE_MS,
+  publicState, configure, vote, restoreGame, setAway, rekey, kick, refuse, MAX_PLAYERS, AWAY_GRACE_MS,
 } from './engine.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -82,7 +82,7 @@ export function createNet(room, opts = {}) {
     return {
       code, nroom, isPublic, status: 'connecting', me: null, isHost: false, game: null,
       state: null, hadHost: false, seen: new Map(), myN: 0, timer: null, unsub: null,
-      lastSeq: -1, lastAdv: '', betweenAt: null, awaySince: new Map(),
+      lastSeq: -1, lastAdv: '', myC: 0, seenVote: new Map(), betweenAt: null, awaySince: new Map(),
     };
   }
 
@@ -153,6 +153,12 @@ export function createNet(room, opts = {}) {
           ctx.seen.set(p.peer, a.n);
           if (p.peer !== ctx.me) submit(g, p.peer, str(a.t, 60), t);
         }
+        // A category pick is counted once: the game drops it when it changes the question.
+        const c = p.presence.c;
+        if (c && typeof c.n === 'number' && c.n > (ctx.seenVote.get(p.peer) || 0)) {
+          ctx.seenVote.set(p.peer, c.n);
+          if (p.peer !== ctx.me) vote(g, p.peer, str(c.id, 24));
+        }
       } catch { /* ignore */ }
     }
     publish();
@@ -180,6 +186,7 @@ export function createNet(room, opts = {}) {
     ctx.isHost = true;
     ctx.status = 'in';
     ctx.seen = new Map(players.map((p) => [p.peer, p.presence.a ? p.presence.a.n : 0]));
+    ctx.seenVote = new Map(players.map((p) => [p.peer, p.presence.c ? p.presence.c.n : 0]));
     ctx.betweenAt = null;
     ctx.lastSeq = -1;
     ctx.awaySince = new Map();
@@ -318,6 +325,18 @@ export function createNet(room, opts = {}) {
     }
   }
 
+  function sendVote(categoryId) {
+    if (!ctx || !ctx.me) return;
+    const id = str(categoryId, 24);
+    if (ctx.isHost) {
+      vote(ctx.game, ctx.me, id);
+      publish();
+    } else {
+      ctx.myC += 1;
+      ctx.nroom.presence({ c: { n: ctx.myC, id } });
+    }
+  }
+
   const hostOnly = (fn) => {
     if (!ctx || !ctx.isHost) return false;
     const ok = fn(ctx.game, now());
@@ -347,6 +366,7 @@ export function createNet(room, opts = {}) {
     joinRoom,
     leave,
     sendAnswer,
+    sendVote,
     startGame: () => hostOnly((g, t) => start(g, t)),
     setSettings: (s) => hostOnly((g) => configure(g, s)),
     kick: (id) => hostOnly((g, t) => (id !== ctx.me ? kick(g, id, t) : false)),

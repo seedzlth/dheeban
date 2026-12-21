@@ -100,7 +100,9 @@ const T = {
   minTurn: 'أقل وقت للدور',
   minTurnHint: 'لو مرّروا لك الذئب وما بقي إلا ثوانٍ قليلة، يرجع الوقت لهذا الحد.',
   meterSet: 'نقاط القلب',
-  meterHint: 'كل إجابة تعبّي البار تحت اسمك (شائعة ١٠، متوسطة ٣٠، نادرة ٦٠). إذا امتلأ تاخذ قلب.',
+  meterHint: 'كل إجابة تعبّي البار تحت اسمك (شائعة ١٠، متوسطة ٣٠، نادرة ٦٠). وإذا جاوبت خلال ٣ ثوانٍ تعبّي أكثر بمرة ونص. إذا امتلأ تاخذ قلب.',
+  fast: 'سريع! ⚡',
+  pickCat: 'أنت برا، بس تقدر تختار تصنيف السؤال الجاي',
   perAnswer: (a, b) => `${nf(a)} من ${nf(b)} إجابات`,
   countdown: 'استعدوا…',
   spare: (n) => `${n} أخذ قلب إضافي ❤`,
@@ -682,6 +684,7 @@ function gameScreen(v) {
   r.players = h('ul', { class: 'players' });
   r.strip = h('ul', { class: 'pstrip', 'aria-label': T.lobbyPlayers });
   r.used = h('div', { class: 'used' });
+  r.pick = h('section', { class: 'stack', hidden: true });
   r.overlay = h('div', { class: 'overlay', hidden: true });
   G = r;
   return h('div', { class: 'stack' },
@@ -689,6 +692,7 @@ function gameScreen(v) {
     h('div', { class: 'game-grid' },
       h('div', { class: 'game-main' },
         h('div', { class: 'stage' }, r.strip, r.moon, r.form, r.toast, r.rarity),
+        r.pick,
         h('section', null, h('h3', { class: 'section-title' }, T.usedTitle), r.used)),
       h('section', { class: 'game-side' }, h('h3', { class: 'section-title' }, T.lobbyPlayers), r.players)),
     r.overlay);
@@ -768,9 +772,9 @@ function onLast(v, last) {
   if (last.type === 'answer') {
     if (mine) { G.input.value = ''; (last.tier === 3 ? sounds.rare : sounds.correct)(); if (last.tier === 3) confetti(24); }
     else sounds.pass();
-    toast(`${T.ok(last.name, last.points)}${last.lifeGained ? ` — ${T.spare(nickOf(s, last.by))}` : ''}`, 'ok');
+    toast(`${T.ok(last.name, last.points)}${last.fast ? ` ${T.fast}` : ''}${last.lifeGained ? ` — ${T.spare(nickOf(s, last.by))}` : ''}`, 'ok');
     G.rarity.show(last.tier);
-    if (!last.lifeGained) meterSegs.set(last.by, [...(meterSegs.get(last.by) || []), { tier: last.tier, amt: last.points }]);
+    if (!last.lifeGained) meterSegs.set(last.by, [...(meterSegs.get(last.by) || []), { tier: last.tier, amt: last.gain || last.points }]);
     else meterSegs.set(last.by, []);
     if (last.lifeGained) sounds.rare();
   } else if (last.type === 'reject') {
@@ -789,6 +793,23 @@ function onLast(v, last) {
   }
 }
 
+// A knocked-out player chooses the category of the next question.
+function patchPick(s, me, myId) {
+  const cats = CATEGORIES.filter((c) => s.settings.categories.includes(c.id));
+  const show = s.phase === 'round' && !!me && !me.alive && !me.spectator && cats.length > 1;
+  G.pick.hidden = !show;
+  if (!show) return;
+  const chosen = (s.votes || {})[myId] || '';
+  const key = `${cats.map((c) => c.id).join()}|${chosen}`;
+  if (G.pick.dataset.key === key) return; // keep the buttons in place so a tap is not lost
+  G.pick.dataset.key = key;
+  G.pick.replaceChildren(
+    h('h3', { class: 'section-title' }, T.pickCat),
+    h('div', { class: 'chips' }, cats.map((c) => h('button', {
+      class: 'chip', type: 'button', 'aria-pressed': String(c.id === chosen), onclick: () => net.sendVote(c.id),
+    }, c.title))));
+}
+
 function patchGame(v) {
   const s = v.state;
   const me = s.players.find((p) => p.id === v.me);
@@ -804,6 +825,8 @@ function patchGame(v) {
   G.strip.replaceChildren(...s.players.map((p) => stripChip(p, v, p.id === s.turn && s.phase === 'round')));
   G.players.replaceChildren(...s.players.map((p) => playerCard(p, v, { holder: p.id === s.turn && s.phase === 'round', showLives: true, showScore: true })));
   G.used.replaceChildren(...(s.used.length ? s.used.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.usedEmpty)]));
+
+  patchPick(s, me, v.me);
 
   if (myTurn && !wasMyTurn) { sounds.turn(); G.input.focus({ preventScroll: true }); }
   wasMyTurn = myTurn;

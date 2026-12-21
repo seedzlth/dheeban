@@ -147,3 +147,34 @@ test('a kicked player is told, and cannot come back to the room', async () => {
   host.room.close(); guest.room.close();
   await s.close();
 });
+
+test("a knocked-out guest's category pick reaches the host", async () => {
+  const s = await startServer({ port: 0, env: {} });
+  let offset = 0;
+  const clock = () => Date.now() + offset;
+  const host = await client(s.port, clock);
+  const created = await host.net.createRoom({ lives: 1 }, { nick: 'هوست', avatar: '🐺', pid: 'host-tab-0003' });
+  const guests = [];
+  for (const i of [1, 2]) {
+    const g = await client(s.port, clock);
+    assert.ok((await g.net.joinRoom(created.code, { nick: `ضيف${i}`, avatar: '🦊', pid: `guest-tab-000${i}x` })).ok);
+    guests.push(g);
+  }
+  assert.ok(host.net.startGame());
+  // the host holds the wolf first; let it howl so the host is out and a guest can be next
+  offset += 120000;
+  const st = await wait(() => { const x = guests[0].net.getView().state; return x && x.players.some((p) => !p.alive) && x; });
+  offset += 120000; // second howl: one guest is out, the game is over with one left
+  await wait(() => host.net.getView().state.phase === 'over');
+  host.net.rematch();
+  assert.ok(host.net.startGame());
+  offset += 120000;
+  const dead = await wait(() => host.net.getView().state.players.find((p) => !p.alive && p.id !== host.net.getView().me && !p.spectator));
+  const outGuest = guests.find((g) => g.net.getView().me === dead.id);
+  await wait(() => outGuest.net.getView().state.players.find((p) => p.id === dead.id && !p.alive));
+  outGuest.net.sendVote('animals');
+  await wait(() => host.net.getView().state.votes[dead.id] === 'animals');
+  assert.ok(st);
+  for (const c of [...guests, host]) { await c.net.leave(); c.room.close(); }
+  await s.close();
+});
