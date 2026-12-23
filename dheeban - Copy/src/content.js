@@ -743,8 +743,8 @@ export const CATEGORIES = [
     id: 'names',
     title: 'أسماء',
     prompts: [
-      prompt('names-boys', 'اذكر اسم ولد', extra.boyNames, extra.gulfBoys),
-      prompt('names-girls', 'اذكر اسم بنت', extra.girlNames, extra.gulfGirls),
+      prompt('names-boys', 'اذكر اسم ولد', extra.boyNames, extra.gulfBoys, extra.saudiBoys, extra.moreBoysList),
+      prompt('names-girls', 'اذكر اسم بنت', extra.girlNames, extra.gulfGirls, extra.saudiGirls),
     ],
   },
   {
