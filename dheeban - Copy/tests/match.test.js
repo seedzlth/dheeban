@@ -67,6 +67,42 @@ test('a three-consonant sound match must also start the same way', () => {
   assert.equal(hit('food-dishes', 'kabsa'), 'كبسة');
 });
 
+test('an Arabic word is not matched to an English alias by sound', () => {
+  assert.notEqual(hit('food-dishes', 'فارسي'), 'بطاطس مقلية');
+  assert.equal(hit('kh-kashta', 'ملح'), 'ملح');
+});
+
+test('one name is never autocorrected into another', () => {
+  assert.equal(hit('names-boys', 'سعيد'), 'سعيد');
+  assert.equal(hit('names-boys', 'خلود'), null);
+  assert.equal(hit('names-boys', 'أمجد'), 'أمجد');
+  assert.equal(hit('names-girls', 'خلود'), 'خلود');
+});
+
+test('common Gulf answers are accepted', () => {
+  const words = {
+    'animals-mammals': 'بعير حاشي تيس عنز نعجة كبش خيل حية وزغ قطو ليث سبع',
+    'animals-reptiles': 'حية وزغ',
+    'names-boys': 'عوض مسفر عبدالرزاق مهدي عبدالحميد',
+    'names-girls': 'حلا رهام أشواق نوال البتول أثير',
+    'kh-cities': 'الشرقية عسير حفرالباطن خميس الدلم',
+    'kh-kashta': 'قدور غاز دافور صحون مقلط شوزن ذبيحة',
+    'food-spices': 'بهارات طحينة دقوس صلصة رانش ثومية',
+    'food-restaurants': 'ريدان',
+    'life-school': 'مرسام معلمه ابلة اختبارات واجبات صف',
+    'life-kitchen': 'جدر قفشة مواعين',
+    'life-car': 'تاير تواير دريشة ليتات',
+    'music-arab': 'عبدالمجيد عبادي رابح',
+    'music-world': 'تايلور جاستن',
+    'games-video': 'جراند',
+    'games-folk': 'باصرة',
+  };
+  const missing = Object.entries(words).flatMap(([id, list]) => list.split(' ').filter((w) => !hit(id, w)).map((w) => `${id}:${w}`));
+  assert.deepEqual(missing, []);
+  assert.ok(hit('food-restaurants', 'كي اف سي'));
+  assert.ok(hit('music-arab', 'ابو نوره'));
+});
+
 test('an equally close match to two answers is not guessed', () => {
   // "الين" is one letter from both الصين and اليمن
   assert.equal(hit('geo-countries', 'الين'), null);

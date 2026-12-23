@@ -154,6 +154,8 @@ export function matchAnswer(input, entries, used) {
   const klen = Array.from(compact).length;
   const typos = [];
   for (const e of entries) {
+    // People's names differ by one letter (سعيد / سعود), so they are never autocorrected.
+    if (e.strict) continue;
     let d = Infinity;
     for (const k of formsOf(e).compact) {
       const n = Array.from(k).length;
@@ -186,6 +188,8 @@ export function matchAnswer(input, entries, used) {
   // 3) phonetic, across scripts only: English letters against Arabic names and the other way
   //    round. Vowels are dropped, so only an identical consonant skeleton counts, or one slip in
   //    a long one. (Arabic against Arabic is already covered by step 2.)
+  //    Arabic typed by a player needs more than three consonants (فارسي sounded like French
+  //    fries), unless it is also within three slips of a long Arabic name of that answer (تايتنك).
   const keyLatin = LATIN.test(key);
   const sk = keyLatin ? latinSkeleton(key) : arSkeleton(key);
   const slen = Array.from(sk).length;
@@ -202,7 +206,8 @@ export function matchAnswer(input, entries, used) {
       // Three consonants say little on their own, so an opening vowel must be there on both sides.
       if (n === 3 && opensWithVowel(key) !== opensWithVowel(f.keys[i])) continue;
       const x = lev(sk, k);
-      if (x === 0 || (x === 1 && Math.min(n, slen) >= 5)) d = Math.min(d, x);
+      const near = () => f.compact.some((c, j) => !f.latin[j] && Array.from(c).length >= 7 && lev(compact, c) <= 3);
+      if (keyLatin ? x === 0 || (x === 1 && Math.min(n, slen) >= 5) : x === 0 && (n >= 4 || near())) d = Math.min(d, x);
     }
     if (d < Infinity) sounds.push({ e, d });
   }

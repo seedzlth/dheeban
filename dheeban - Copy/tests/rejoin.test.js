@@ -7,6 +7,7 @@ import { startServer } from '../server/index.js';
 import { connectRoom } from '../src/socket-room.js';
 import { createNet } from '../src/net.js';
 import { AWAY_GRACE_MS } from '../src/engine.js';
+import { CATEGORIES } from '../src/content.js';
 
 const wait = (fn, ms = 4000) => new Promise((resolve, reject) => {
   const t0 = Date.now();
@@ -176,5 +177,43 @@ test("a knocked-out guest's category pick reaches the host", async () => {
   await wait(() => host.net.getView().state.votes[dead.id] === 'animals');
   assert.ok(st);
   for (const c of [...guests, host]) { await c.net.leave(); c.room.close(); }
+  await s.close();
+});
+
+test('a guest who leaves and rejoins on the same connection is not stuck away, and their answers count', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  let offset = 0;
+  const clock = () => Date.now() + offset;
+  const host = await client(s.port, clock);
+  const created = await host.net.createRoom({}, { nick: 'هوست', avatar: 'rai', pid: 'host-tab-0004' });
+  const profile = { nick: 'ضيف', avatar: 'jadda', pid: 'guest-tab-0004' };
+  const guest = await client(s.port, clock);
+  assert.ok((await guest.net.joinRoom(created.code, profile)).ok);
+  const third = await client(s.port, clock);
+  assert.ok((await third.net.joinRoom(created.code, { nick: 'ثالث', avatar: 'rai', pid: 'third-tab-0004' })).ok);
+  assert.ok(host.net.startGame());
+  await wait(() => guest.net.getView().state.phase === 'round');
+  offset += 10000; // past the countdown
+  // an answer before leaving, so the host has already counted this player's answers
+  guest.net.sendAnswer('قبل الخروج');
+  await new Promise((r) => setTimeout(r, 200));
+
+  await guest.net.leave();
+  const me = () => host.net.getView().state.players.find((p) => p.nick === 'ضيف');
+  await wait(() => me().away);
+  assert.ok((await guest.net.joinRoom(created.code, profile)).ok);
+  await wait(() => !me().away);
+
+  host.net.sendAnswer(P().entries[0].names[0]); // host holds first; pass the wolf to the guest
+  await wait(() => host.net.getView().state.turn === me().id);
+  offset += 10000;
+  guest.net.sendAnswer(P().entries[1].names[0]);
+  await wait(() => host.net.getView().state.turn !== me().id, 3000);
+
+  function P() {
+    const text = host.net.getView().state.round.prompt;
+    return CATEGORIES.flatMap((c) => c.prompts).find((p) => p.text === text);
+  }
+  for (const c of [guest, third, host]) { await c.net.leave(); c.room.close(); }
   await s.close();
 });

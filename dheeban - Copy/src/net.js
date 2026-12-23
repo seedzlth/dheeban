@@ -81,8 +81,8 @@ export function createNet(room, opts = {}) {
   function newCtx(code, nroom, isPublic = false) {
     return {
       code, nroom, isPublic, status: 'connecting', me: null, isHost: false, game: null,
-      state: null, hadHost: false, seen: new Map(), myN: 0, timer: null, unsub: null,
-      lastSeq: -1, lastAdv: '', myC: 0, seenVote: new Map(), betweenAt: null, awaySince: new Map(),
+      state: null, hadHost: false, seen: new Map(), myN: now(), timer: null, unsub: null,
+      lastSeq: -1, lastAdv: '', myC: now(), seenVote: new Map(), betweenAt: null, awaySince: new Map(),
     };
   }
 
@@ -118,7 +118,13 @@ export function createNet(room, opts = {}) {
     const present = new Set(players.map((p) => p.peer));
     for (const p of players) {
       try {
-        if (!g.players.some((x) => x.id === p.peer)) {
+        const seated = g.players.find((x) => x.id === p.peer);
+        if (seated && seated.away) {
+          // Same connection, back again (left the room or switched apps, then returned).
+          ctx.awaySince.delete(p.peer);
+          setAway(g, p.peer, false, t);
+        }
+        if (!seated) {
           const tag = seatTag(p.presence.p.pid);
           if (g.kicked.includes(p.peer) || (tag && g.banned.includes(tag))) {
             if (!g.kicked.includes(p.peer)) refuse(g, p.peer, tag);

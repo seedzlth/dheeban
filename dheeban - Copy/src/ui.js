@@ -294,6 +294,8 @@ let onlineCount = null; // people connected to the server right now (website onl
 let G = null;    // refs to game screen elements
 
 function mount(key, node) {
+  // A new screen starts at the top; a redraw of the same one keeps the reader's place.
+  if (key !== screenKey) window.scrollTo(0, 0);
   screenKey = key;
   document.body.dataset.scene = key === 'home' ? 'home' : /:game$|^daily-q/.test(key) ? 'game' : 'room';
   screenEl.replaceChildren(node);

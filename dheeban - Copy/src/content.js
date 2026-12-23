@@ -657,17 +657,17 @@ export const CATEGORIES = [
       prompt('food-sweets', 'اذكر حلى أو حلوى', glob.worldSweets, sweets),
       prompt('food-drinks', 'اذكر مشروباً', glob.worldDrinks, drinks),
       prompt('food-fruits', 'اذكر فاكهة أو خضار', glob.fruitsVeg),
-      prompt('food-spices', 'اذكر بهارات أو صوص أو منكّه', extra.spices),
-      prompt('food-restaurants', 'اذكر مطعماً أو كوفي مشهور', extra.restaurants),
+      prompt('food-spices', 'اذكر بهارات أو صوص أو منكّه', extra.spices, extra.gulfSpices),
+      prompt('food-restaurants', 'اذكر مطعماً أو كوفي مشهور', extra.restaurants, extra.gulfRestaurants),
     ],
   },
   {
     id: 'animals',
     title: 'الحيوانات',
     prompts: [
-      prompt('animals-mammals', 'اذكر أي حيوان', glob.worldAnimals, mammals, extra.moreAnimals, birds, glob.worldBirds, reptiles, glob.worldBugs, sea, glob.worldSea),
+      prompt('animals-mammals', 'اذكر أي حيوان', glob.worldAnimals, mammals, extra.moreAnimals, birds, glob.worldBirds, reptiles, glob.worldBugs, sea, glob.worldSea, extra.gulfAnimals, extra.gulfReptiles),
       prompt('animals-birds', 'اذكر طائراً', birds, glob.worldBirds),
-      prompt('animals-reptiles', 'اذكر زاحفاً أو حشرة أو برمائياً', reptiles, glob.worldBugs),
+      prompt('animals-reptiles', 'اذكر زاحفاً أو حشرة أو برمائياً', reptiles, glob.worldBugs, extra.gulfReptiles),
       prompt('animals-sea', 'اذكر كائناً بحرياً', sea, glob.worldSea),
       prompt('animals-plants', 'اذكر نباتاً أو زهرة أو شجرة', extra.plants, glob.fruitsVeg),
     ],
@@ -733,8 +733,8 @@ export const CATEGORIES = [
     id: 'khaleej',
     title: 'سعودي وخليجي',
     prompts: [
-      prompt('kh-cities', 'اذكر مدينة أو محافظة سعودية', extra.saudiCities),
-      prompt('kh-kashta', 'اذكر شيئاً تاخذه معك للبر', extra.kashta),
+      prompt('kh-cities', 'اذكر مدينة أو محافظة سعودية', extra.saudiCities, extra.gulfCities),
+      prompt('kh-kashta', 'اذكر شيئاً تاخذه معك للبر', extra.kashta, extra.gulfKashta),
       prompt('kh-players', 'اذكر لاعباً لعب في الدوري السعودي', extra.saudiPlayers),
     ],
   },
@@ -742,8 +742,8 @@ export const CATEGORIES = [
     id: 'names',
     title: 'أسماء',
     prompts: [
-      prompt('names-boys', 'اذكر اسم ولد', extra.boyNames),
-      prompt('names-girls', 'اذكر اسم بنت', extra.girlNames),
+      prompt('names-boys', 'اذكر اسم ولد', extra.boyNames, extra.gulfBoys),
+      prompt('names-girls', 'اذكر اسم بنت', extra.girlNames, extra.gulfGirls),
     ],
   },
   {
@@ -751,9 +751,9 @@ export const CATEGORIES = [
     title: 'حياتنا اليومية',
     prompts: [
       prompt('life-clothes', 'اذكر شيئاً تلبسه', extra.clothes),
-      prompt('life-school', 'اذكر شيئاً تلقاه في المدرسة', extra.school),
-      prompt('life-kitchen', 'اذكر شيئاً تلقاه في المطبخ', extra.kitchen),
-      prompt('life-car', 'اذكر شيئاً في السيارة', extra.carParts),
+      prompt('life-school', 'اذكر شيئاً تلقاه في المدرسة', extra.school, extra.gulfSchool),
+      prompt('life-kitchen', 'اذكر شيئاً تلقاه في المطبخ', extra.kitchen, extra.gulfKitchen),
+      prompt('life-car', 'اذكر شيئاً في السيارة', extra.carParts, extra.gulfCar),
       prompt('life-hospital', 'اذكر شيئاً تلقاه في المستشفى', extra.hospital),
       prompt('life-transport', 'اذكر وسيلة نقل', extra.transport),
       prompt('life-colors', 'اذكر لوناً', extra.colors),
@@ -763,17 +763,20 @@ export const CATEGORIES = [
     id: 'music',
     title: 'فن وغناء',
     prompts: [
-      prompt('music-arab', 'اذكر مطرباً أو مطربة عربية', extra.singers),
-      prompt('music-world', 'اذكر مغنياً أو فرقة أجنبية', extra.worldSingers),
+      prompt('music-arab', 'اذكر مطرباً أو مطربة عربية', extra.singers, extra.gulfSingers),
+      prompt('music-world', 'اذكر مغنياً أو فرقة أجنبية', extra.worldSingers, extra.gulfWorldSingers),
     ],
   },
   {
     id: 'games',
     title: 'ألعاب وأبطال',
     prompts: [
-      prompt('games-video', 'اذكر لعبة فيديو أو جوال', extra.videoGames),
-      prompt('games-folk', 'اذكر لعبة ورق أو طاولة أو لعبة شعبية', extra.folkGames),
+      prompt('games-video', 'اذكر لعبة فيديو أو جوال', extra.videoGames, extra.gulfGames),
+      prompt('games-folk', 'اذكر لعبة ورق أو طاولة أو لعبة شعبية', extra.folkGames, extra.gulfCards),
       prompt('games-heroes', 'اذكر بطلاً خارقاً أو شريراً', extra.heroes),
     ],
   },
 ];
+
+// Names are matched as typed: see matchAnswer.
+for (const p of CATEGORIES.find((c) => c.id === 'names').prompts) for (const e of p.entries) e.strict = true;
