@@ -48,8 +48,32 @@ function shuffled(list, rng) {
   return a;
 }
 
-// One prompt per category first (so the set is general), then any leftovers, up to seven.
+// The questions of day `n` since the first daily. Every day takes seven from seven different
+// categories, always the ones that have waited longest, so a question is not seen again soon.
+// Walking the days from the first one gives every player the same answer.
+function scheduled(n, bank) {
+  const lastUsed = new Map();
+  let today = [];
+  for (let d = 0; d <= n; d++) {
+    const rng = mulberry32(seedFrom(`dheeban:day:${d}`));
+    const waiting = shuffled(bank.flatMap((c) => c.prompts.map((p) => ({ p, c }))), rng)
+      .sort((a, b) => (lastUsed.get(a.p.id) ?? -1) - (lastUsed.get(b.p.id) ?? -1));
+    const cats = new Set();
+    today = [];
+    for (const { p, c } of waiting) {
+      if (today.length === DAILY_COUNT) break;
+      if (cats.has(c.id)) continue;
+      cats.add(c.id);
+      today.push(p);
+    }
+    for (const p of today) lastUsed.set(p.id, d);
+  }
+  return today;
+}
+
+// A date key gives that day's set; any other key (a practice run) gives a random set.
 export function dailyPrompts(key, bank = CATEGORIES) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(key)) return scheduled(dailyNumber(key) - 1, bank);
   const rng = mulberry32(seedFrom(`dheeban:${key}`));
   const firsts = [];
   const rest = [];
