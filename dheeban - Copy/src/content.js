@@ -7,6 +7,7 @@ import { normalizeAr } from './normalize.js';
 import * as more from './content-more.js';
 import * as glob from './content-global.js';
 import * as extra from './content-extra.js';
+import * as topics from './content-topics.js';
 import { EN } from './english.js';
 
 const enMap = new Map();
@@ -776,7 +777,81 @@ export const CATEGORIES = [
       prompt('games-heroes', 'اذكر بطلاً خارقاً أو شريراً', extra.heroes),
     ],
   },
+  {
+    id: 'occasions',
+    title: 'أماكن ومناسبات',
+    prompts: [
+      prompt('oc-grocery', 'اذكر شيئاً تلقاه في البقالة', topics.grocery),
+      prompt('oc-bedroom', 'اذكر شيئاً تلقاه في غرفة النوم', topics.bedroom),
+      prompt('oc-bathroom', 'اذكر شيئاً تلقاه في الحمام', topics.bathroom),
+      prompt('oc-airport', 'اذكر شيئاً تشوفه في المطار', topics.airport),
+      prompt('oc-mall', 'اذكر شيئاً تلقاه في المول', topics.mall),
+      prompt('oc-stadium', 'اذكر شيئاً تشوفه في الملعب', topics.stadium),
+      prompt('oc-sea', 'اذكر شيئاً تلقاه في البحر', topics.sea),
+      prompt('oc-sky', 'اذكر شيئاً تشوفه في السماء', topics.sky),
+      prompt('oc-travel', 'اذكر شيئاً تاخذه معك في السفر', topics.travel),
+      prompt('oc-wedding', 'اذكر شيئاً تشوفه في العرس', topics.wedding),
+      prompt('oc-eid', 'اذكر شيئاً يذكرك بالعيد', topics.eid),
+      prompt('oc-ramadan', 'اذكر شيئاً يذكرك برمضان', topics.ramadan),
+    ],
+  },
+  {
+    id: 'people',
+    title: 'ناس وهوايات',
+    prompts: [
+      prompt('pp-traits', 'اذكر صفة حلوة في الإنسان', topics.traits),
+      prompt('pp-feelings', 'اذكر شعوراً أو إحساساً', topics.feelings),
+      prompt('pp-hobbies', 'اذكر هواية', topics.hobbies),
+      prompt('pp-tools', 'اذكر أداة أو عدة شغل', topics.tools),
+      prompt('pp-gulffood', 'اذكر أكلة شعبية خليجية', topics.gulfFood),
+    ],
+  },
 ];
 
 // Names are matched as typed: see matchAnswer.
 for (const p of CATEGORIES.find((c) => c.id === 'names').prompts) for (const e of p.entries) e.strict = true;
+
+// ---------- questions built from the banks above ----------
+const find = (id) => CATEGORIES.flatMap((c) => c.prompts).find((p) => p.id === id);
+
+// Countries by part of the world.
+const region = (id, text, list) => {
+  const wanted = new Set(list.split('،').map((n) => normalizeAr(n)));
+  const from = find(id.startsWith('cap-') ? 'geo-capitals' : 'geo-countries');
+  return { id, text, entries: from.entries.filter((e) => e.names.some((n) => wanted.has(normalizeAr(n)))) };
+};
+find('geo-countries') && CATEGORIES.find((c) => c.id === 'geo').prompts.push(
+  region('geo-arab', 'اذكر دولة عربية', 'السعودية،الإمارات،الكويت،قطر،البحرين،عمان،مصر،السودان،العراق،سوريا،الأردن،لبنان،فلسطين،اليمن،المغرب،الجزائر،تونس،ليبيا،موريتانيا،الصومال،جيبوتي،جزر القمر'),
+  region('geo-asia', 'اذكر دولة في قارة آسيا', 'السعودية،الإمارات،الكويت،قطر،البحرين،عمان،العراق،سوريا،الأردن،لبنان،فلسطين،اليمن،تركيا،إيران،باكستان،الهند،الصين،اليابان،كوريا الجنوبية،كوريا الشمالية،إندونيسيا،ماليزيا،تايلاند،فيتنام،الفلبين،سنغافورة،بنغلاديش،أفغانستان،نيبال،سريلانكا،كازاخستان،منغوليا،أوزبكستان،تركمانستان،قيرغيزستان،طاجيكستان،أذربيجان،أرمينيا،جورجيا،ميانمار،كمبوديا،لاوس،بوتان،المالديف،بروناي،تيمور الشرقية،تايوان،قبرص'),
+  region('geo-europe', 'اذكر دولة في قارة أوروبا', 'بريطانيا،فرنسا،ألمانيا،إيطاليا،إسبانيا،البرتغال،هولندا،بلجيكا،سويسرا،السويد،النرويج،الدنمارك،فنلندا،روسيا،أوكرانيا،بولندا،اليونان،النمسا،أيرلندا،تشيكيا،المجر،رومانيا،صربيا،كرواتيا،أيسلندا،سلوفاكيا،سلوفينيا،البوسنة،الجبل الأسود،مقدونيا،ألبانيا،كوسوفو،بلغاريا،مولدوفا،بيلاروسيا،ليتوانيا،لاتفيا،إستونيا،لوكسمبورغ،موناكو،مالطا،قبرص،أندورا،سان مارينو،الفاتيكان،ليختنشتاين،تركيا،اسكتلندا،ويلز'),
+  region('geo-africa', 'اذكر دولة في قارة أفريقيا', 'مصر،السودان،المغرب،الجزائر،تونس،ليبيا،موريتانيا،الصومال،جيبوتي،جزر القمر،جنوب أفريقيا،نيجيريا،كينيا،إثيوبيا،غانا،السنغال،تنزانيا،أوغندا،مدغشقر،مالي،تشاد،النيجر،الكاميرون،ساحل العاج،الكونغو،الكونغو الديمقراطية،أنغولا،زامبيا،زيمبابوي،موزمبيق،ناميبيا،بوتسوانا،رواندا،بوروندي،إريتريا،جنوب السودان،الغابون،غينيا،غينيا بيساو،غينيا الاستوائية،سيراليون،ليبيريا،توغو،بنين،بوركينا فاسو،غامبيا،الرأس الأخضر،أفريقيا الوسطى،مالاوي،ليسوتو،إسواتيني،موريشيوس،سيشل'),
+  region('geo-americas', 'اذكر دولة في قارة أمريكا الشمالية أو الجنوبية', 'أمريكا،كندا،المكسيك،البرازيل،الأرجنتين،كولومبيا،تشيلي،بيرو،فنزويلا،كوبا،بوليفيا،باراغواي،الإكوادور،الأوروغواي،غواتيمالا،هندوراس،السلفادور،نيكاراغوا،كوستاريكا،بنما،جامايكا،هايتي،الدومينيكان،جزر البهاما،ترينيداد وتوباغو،باربادوس،غيانا،سورينام،بليز'),
+);
+
+// "... that starts with the letter X": only the names that start with it count.
+const LETTERS = {
+  ا: 'الألف', ب: 'الباء', ت: 'التاء', ج: 'الجيم', ح: 'الحاء', خ: 'الخاء', د: 'الدال', ر: 'الراء', ز: 'الزاي',
+  س: 'السين', ش: 'الشين', ص: 'الصاد', ط: 'الطاء', ع: 'العين', غ: 'الغين', ف: 'الفاء', ق: 'القاف', ك: 'الكاف',
+  ل: 'اللام', م: 'الميم', ن: 'النون', ه: 'الهاء', و: 'الواو', ي: 'الياء',
+};
+const BY_LETTER = [
+  ['geo-countries', 'اذكر دولة تبدأ'], ['geo-capitals', 'اذكر عاصمة تبدأ'], ['geo-cities', 'اذكر مدينة تبدأ'],
+  ['animals-mammals', 'اذكر حيواناً يبدأ'], ['animals-plants', 'اذكر نباتاً أو شجرة تبدأ'],
+  ['names-boys', 'اذكر اسم ولد يبدأ'], ['names-girls', 'اذكر اسم بنت يبدأ'],
+  ['food-dishes', 'اذكر أكلة تبدأ'], ['gen-brands', 'اذكر ماركة تبدأ'],
+  ['culture-items', 'اذكر شيئاً في البيت يبدأ'], ['culture-jobs', 'اذكر مهنة تبدأ'],
+];
+const ARABIC = /[\u0621-\u064A]/;
+const MIN_LETTER_ANSWERS = 15;
+CATEGORIES.push({
+  id: 'letters',
+  title: 'تحدي الحروف',
+  prompts: BY_LETTER.flatMap(([id, ask]) => Object.entries(LETTERS).flatMap(([letter, name]) => {
+    const entries = find(id).entries.flatMap((e) => {
+      const starting = e.names.filter((n) => ARABIC.test(n) && normalizeAr(n).startsWith(letter));
+      // Other-language names stay with their answer; only the Arabic ones have to start right.
+      return starting.length ? [{ ...e, names: [...starting, ...e.names.filter((n) => !ARABIC.test(n))] }] : [];
+    });
+    return entries.length >= MIN_LETTER_ANSWERS ? [{ id: `${id}~${letter}`, text: `${ask} بحرف ${name}`, entries }] : [];
+  })),
+});

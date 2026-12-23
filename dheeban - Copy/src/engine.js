@@ -1,8 +1,8 @@
 // Game rules, modelled on the "pass it before it pops" party format:
-// - one hidden fuse for the whole room, random between turnMax/3 and turnMax seconds;
-//   passing keeps the remaining time, but the next player always gets at least minTurn seconds
-// - when the wolf howls (the fuse runs out) the holder loses a heart, a new question
-//   and a new fuse start, after a short freeze
+// - every turn has its own timer of turnMax seconds, shown to everyone
+// - when the wolf howls (the timer runs out) the holder loses a heart and a new question
+//   starts, after a short freeze
+// - a question already asked is not asked again until the others have been
 // - after a number of accepted answers the question changes too
 // - each answer fills the player's meter (rarer = more); a full meter gives a heart
 // - a knocked-out player picks the category of the next question (most picked wins)
@@ -18,7 +18,6 @@ export const HEART_CAP = 5;
 export const MAX_HEART_CAP = 10;
 export const TURN_MIN = 10;
 export const TURN_MAX = 90;
-export const MIN_TURN_DEFAULT = 8;
 export const METER_TARGET = 300;
 export const METER_STEP = 50;
 export const MAX_METER_TARGET = 5000;
@@ -50,8 +49,7 @@ function cleanSettings(s = {}, base = {}, ids = []) {
     categories: chosen.length ? chosen : (base.categories || ids),
     lives: Math.min(maxLives, clamp(s.lives, 1, MAX_HEART_CAP, base.lives ?? START_LIVES)),
     maxLives,
-    turnMax: clamp(s.turnMax, TURN_MIN, TURN_MAX, base.turnMax ?? 30),
-    minTurn: clamp(s.minTurn, 3, 15, base.minTurn ?? MIN_TURN_DEFAULT),
+    turnMax: clamp(s.turnMax, TURN_MIN, TURN_MAX, base.turnMax ?? 20),
     meterTarget: Math.round(clamp(s.meterTarget, METER_STEP, MAX_METER_TARGET, base.meterTarget ?? METER_TARGET) / METER_STEP) * METER_STEP,
   };
 }
@@ -89,13 +87,7 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
 const bump = (g) => { g.seq++; };
 const player = (g, id) => g.players.find((p) => p.id === id);
 const alive = (g) => g.players.filter((p) => p.alive);
-const loSec = (g) => Math.max(1, Math.round(g.settings.turnMax / 3));
-
-function newFuseMs(g) {
-  const lo = loSec(g);
-  const hi = g.settings.turnMax;
-  return (lo + Math.floor(g.rng() * (hi - lo + 1))) * 1000;
-}
+const turnMs = (g) => g.settings.turnMax * 1000;
 
 // Next player in seat order. Players who dropped out (away) are skipped while anyone
 // present is still in the game.
@@ -112,10 +104,9 @@ function nextAliveAfter(g, id) {
   return fallback;
 }
 
-// The next holder inherits the remaining time, but never less than the minimum turn.
+// Whoever gets the wolf gets a full turn of their own.
 function passFuse(g, now) {
-  const from = Math.max(now, g.freezeUntil);
-  g.fuseEnd = from + Math.max(g.fuseEnd - from, g.settings.minTurn * 1000);
+  g.fuseEnd = Math.max(now, g.freezeUntil) + turnMs(g);
 }
 
 // A pause (countdown, pop, new question) during which nobody can answer and the fuse waits.
@@ -151,13 +142,23 @@ function pickPrompt(g, why) {
   g.votes = {};
   const wanted = pool.filter(({ p, c }) => c.id === want && p.id !== cur);
   if (wanted.length) pool = wanted;
-  let fresh = pool.filter(({ p }) => !g.usedPromptIds.includes(p.id) && p.id !== cur);
+  const asked = new Set(g.usedPromptIds);
+  let fresh = pool.filter(({ p }) => !asked.has(p.id) && p.id !== cur);
   if (!fresh.length) {
-    if (!wanted.length) g.usedPromptIds = [];
+    // Everything here was asked: forget these questions only, and go round again.
+    const ids = new Set(pool.map(({ p }) => p.id));
+    if (!wanted.length) g.usedPromptIds = g.usedPromptIds.filter((id) => !ids.has(id));
     fresh = pool.filter(({ p }) => p.id !== cur);
   }
   if (!fresh.length) fresh = pool;
-  const { p, c } = fresh[Math.floor(g.rng() * fresh.length) % fresh.length];
+  // The category is drawn first (and not the one just played), so a category with many
+  // questions does not crowd out the others.
+  const last = g.category ? g.category.id : null;
+  let cats = [...new Set(fresh.map((x) => x.c))];
+  if (cats.length > 1) cats = cats.filter((x) => x.id !== last);
+  const cat = cats[Math.floor(g.rng() * cats.length) % cats.length];
+  const inCat = fresh.filter((x) => x.c === cat);
+  const { p, c } = inCat[Math.floor(g.rng() * inCat.length) % inCat.length];
   g.usedPromptIds.push(p.id);
   g.prompt = p;
   g.category = c;
@@ -225,7 +226,6 @@ export function start(g, now) {
   if (g.phase !== 'lobby' || g.players.length < 2) return false;
   g.gameNo++;
   g.clock = now;
-  g.usedPromptIds = [];
   g.prompt = null;
   g.votes = {};
   pickPrompt(g, 'start');
@@ -238,7 +238,7 @@ export function start(g, now) {
   g.turn = g.players[(g.gameNo - 1) % g.players.length].id;
   freeze(g, now, COUNTDOWN_MS, 'countdown');
   g.turnAt = g.freezeUntil;
-  g.fuseEnd = g.freezeUntil + newFuseMs(g);
+  g.fuseEnd = g.freezeUntil + turnMs(g);
   bump(g);
   return true;
 }
@@ -324,7 +324,7 @@ function resolvePop(g, now) {
   pickPrompt(g, 'pop');
   freeze(g, now, POP_FREEZE_MS, 'pop');
   g.turnAt = g.freezeUntil;
-  g.fuseEnd = g.freezeUntil + newFuseMs(g);
+  g.fuseEnd = g.freezeUntil + turnMs(g);
   bump(g);
 }
 
@@ -367,13 +367,12 @@ export function submit(g, id, text, now) {
   g.used.push(entry.id);
   g.usedNames.push(entry.names[0]);
   g.last = { type: 'answer', by: id, name: entry.names[0], tier: entry.tier, points, gain, fast, lifeGained, seq: g.seq + 1 };
-  passFuse(g, now);
   g.turn = nextAliveAfter(g, id);
   if (g.used.length >= threshold(g)) {
     pickPrompt(g, 'cleared');
     freeze(g, now, CATEGORY_SWAP_MS, 'swap');
-    g.fuseEnd += CATEGORY_SWAP_MS;
   }
+  passFuse(g, now);
   g.turnAt = Math.max(now, g.freezeUntil);
   bump(g);
   return { ok: true, points, lifeGained, tier: entry.tier, name: entry.names[0] };
@@ -429,7 +428,7 @@ export function configure(g, s = {}) {
 }
 
 // Rebuild a game from a published public state (host migration). The new host
-// starts a fresh fuse; answers already given stay used.
+// starts a fresh timer; answers already given stay used.
 export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   const g = createGame(st.settings, rng, bank);
   g.phase = st.phase === 'between' ? 'round' : st.phase;
@@ -458,7 +457,7 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   if (g.phase === 'round') {
     if (!g.prompt) pickPrompt(g, 'start');
     if (!g.turn || !g.players.some((p) => p.id === g.turn && p.alive)) g.turn = (alive(g)[0] || {}).id || null;
-    g.fuseEnd = now + newFuseMs(g);
+    g.fuseEnd = now + turnMs(g);
   }
   return g;
 }

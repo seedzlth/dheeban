@@ -125,6 +125,26 @@ test('if the host drops out mid-game, another player takes over and the host get
   await s.close();
 });
 
+test('a new room does not start with a question this browser already asked', async () => {
+  const s = await startServer({ port: 0, env: {} });
+  let saved = [];
+  const memory = { load: () => saved.slice(), save: (ids) => { saved = ids; } };
+  const asked = [];
+  for (const i of [1, 2, 3]) {
+    const room = await connectRoom(io, { url: `http://localhost:${s.port}`, transports: ['websocket'], forceNew: true, reconnection: false, onReconnect: () => {} });
+    const host = { room, net: createNet(room, { tickMs: 50, discoverMs: 1500, memory, rng: () => 0 }) };
+    const created = await host.net.createRoom({}, { nick: 'هوست', avatar: 'rai', pid: `memo-host-000${i}` });
+    const guest = await client(s.port, () => Date.now());
+    assert.ok((await guest.net.joinRoom(created.code, { nick: 'ضيف', avatar: 'rai', pid: `memo-guest-000${i}` })).ok);
+    assert.ok(host.net.startGame());
+    const st = await wait(() => { const x = host.net.getView().state; return x.round && x; });
+    asked.push(st.round.prompt);
+    for (const c of [guest, host]) { await c.net.leave(); c.room.close(); }
+  }
+  assert.equal(new Set(asked).size, 3, asked.join(' | '));
+  await s.close();
+});
+
 test('a kicked player is told, and cannot come back to the room', async () => {
   const s = await startServer({ port: 0, env: {} });
   const clock = () => Date.now();

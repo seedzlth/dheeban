@@ -98,8 +98,6 @@ const T = {
   categories: 'الفئات',
   livesSet: 'القلوب في البداية',
   heartCap: 'أقصى عدد قلوب',
-  minTurn: 'أقل وقت للدور',
-  minTurnHint: 'لو مرّروا لك الذئب وما بقي إلا ثوانٍ قليلة، يرجع الوقت لهذا الحد.',
   meterSet: 'نقاط القلب',
   meterHint: 'كل إجابة تعبّي البار تحت اسمك (شائعة ١٠، متوسطة ٣٠، نادرة ٦٠). وإذا جاوبت خلال ٣ ثوانٍ تعبّي أكثر بمرة ونص. إذا امتلأ تاخذ قلب.',
   fast: 'سريع! ⚡',
@@ -111,8 +109,8 @@ const T = {
   qCleared: 'اكتمل السؤال! سؤال جديد',
   meterLabel: 'بار النقاط',
   placeWord: (n) => `المركز ${nf(n)}`,
-  speed: 'مدة الإجابة',
-  speedHint: 'الفتيل مخفي: يعوي الذئب في وقت عشوائي بين ثلث هذه المدة وكاملها، والوقت الباقي ينتقل مع الذئب.',
+  speed: 'وقت كل لاعب',
+  speedHint: 'كل لاعب يوصله الذئب ياخذ هذا الوقت كاملاً.',
   secs: (n) => `${nf(n)} ثانية`,
   rarity: 'ندرة الإجابة',
   tiers: { 1: 'شائعة', 2: 'متوسطة', 3: 'نادرة جداً' },
@@ -669,7 +667,6 @@ function lobbyScreen(v) {
   const rows = [
     [T.livesSet, () => step(st.lives, 1, st.maxLives, 1, 'lives'), nf(st.lives)],
     [T.speed, () => h('div', { class: 'stack' }, step(st.turnMax, TURN_MIN, TURN_MAX, TURN_STEP, 'turnMax', T.secs), h('span', { class: 'muted small' }, T.speedHint)), T.secs(st.turnMax)],
-    [T.minTurn, () => h('div', { class: 'stack' }, step(st.minTurn, 3, 15, 1, 'minTurn', T.secs), h('span', { class: 'muted small' }, T.minTurnHint)), T.secs(st.minTurn)],
     [T.heartCap, () => step(st.maxLives, 1, MAX_HEART_CAP, 1, 'maxLives'), nf(st.maxLives)],
     [T.meterSet, () => h('div', { class: 'stack' }, step(st.meterTarget, METER_STEP, MAX_METER_TARGET, METER_STEP, 'meterTarget'), h('span', { class: 'muted small' }, T.meterHint)), nf(st.meterTarget)],
   ];
@@ -728,9 +725,10 @@ function gameScreen(v) {
   r.count = h('div', { class: 'countdown', hidden: true, 'aria-live': 'assertive' });
   r.alarm = h('p', { class: 'alarm', 'aria-live': 'polite' });
   r.fuse = h('i');
+  r.secs = h('b', { class: 'secs' });
   r.moon = h('section', { class: 'moon' }, h('div', { class: 'row center' }, r.pill), r.cat, r.prompt, r.turn,
     r.chase.node,
-    h('div', { class: 'ground' }, r.alarm, h('div', { class: 'fuse-line', 'aria-hidden': 'true' }, r.fuse)), r.chase.pounceNode, r.count);
+    h('div', { class: 'ground' }, r.alarm, h('div', { class: 'turnclock' }, r.secs, h('div', { class: 'fuse-line', 'aria-hidden': 'true' }, r.fuse))), r.chase.pounceNode, r.count);
   r.input = h('input', {
     class: 'input', id: 'answer', type: 'text', maxlength: '60', autocomplete: 'off', autocapitalize: 'off',
     spellcheck: 'false', placeholder: T.answerPh, 'aria-label': T.answerLabel,
@@ -774,7 +772,7 @@ function toast(text, kind) {
 
 // The wolf reacts to the time left on the fuse: five warning stages, each with its own
 // look, sound and message, and a fuse line under it that burns down.
-const STAGES = [15, 10, 7, 4, 2]; // seconds left at which each stage starts
+const STAGES = [10, 7, 5, 3, 2]; // seconds left at which each stage starts
 const BEAT_MS = [0, 0, 0, 900, 550, 280]; // heartbeat for the player holding the wolf
 let swellTimer = null;
 let fuseAt = 0;
@@ -803,6 +801,8 @@ function swellTick() {
   const max = (st.settings && st.settings.turnMax) || 30;
   G.fuse.style.width = `${Math.min(100, (Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000 / max) * 100)}%`;
   G.chase.gap((Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000) / max);
+  const secs = T.secs(Math.ceil(Math.max(0, fuseAt - Math.max(now, freezeTo)) / 1000));
+  if (G.secs.textContent !== secs) G.secs.textContent = secs;
   let level = 0;
   if (!frozen) for (const t of STAGES) if (left <= t) level++;
   if (level !== lastLevel) {
@@ -1240,7 +1240,10 @@ showHome();
 (async () => {
   let room = null;
   try { room = window.claude ? await window.claude.use('room') : null; } catch { room = null; }
-  net = createNet(room);
+  net = createNet(room, { memory: {
+    load: () => { const ids = loadJSON('dh-seen'); return Array.isArray(ids) ? ids : []; },
+    save: (ids) => store.set('dh-seen', JSON.stringify(ids)),
+  } });
   net.onState(onView);
   net.onPublic(renderPublic);
   if (room && typeof room.onOnline === 'function') room.onOnline((n) => { onlineCount = n; paintOnline(); });

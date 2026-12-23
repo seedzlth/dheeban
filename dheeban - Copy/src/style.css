@@ -466,3 +466,8 @@ button, input { font: inherit; color: inherit; }
   .flash, .confetti, .runner.flee { display: none; }
   .pounce.go { opacity: 1; }
 }
+
+/* The turn timer: seconds beside the burning line. */
+.turnclock { display: flex; align-items: center; gap: 10px; }
+.turnclock .fuse-line { flex: 1; }
+.turnclock .secs { min-width: 6ch; font-variant-numeric: tabular-nums; color: #FFF1DA; }

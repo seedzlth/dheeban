@@ -103,6 +103,23 @@ test('common Gulf answers are accepted', () => {
   assert.ok(hit('music-arab', 'ابو نوره'));
 });
 
+test('there are many questions and each has many answers', () => {
+  const all = CATEGORIES.flatMap((c) => c.prompts);
+  assert.ok(all.length >= 110, `${all.length} questions`);
+  assert.deepEqual(all.filter((p) => p.entries.length < 15).map((p) => `${p.id}:${p.entries.length}`), []);
+  assert.equal(new Set(all.map((p) => p.id)).size, all.length);
+  assert.equal(new Set(all.map((p) => p.text)).size, all.length);
+});
+
+test('a letter question takes only answers that start with the letter', () => {
+  assert.equal(hit('animals-mammals~ب', 'بقرة'), 'بقرة');
+  assert.equal(hit('animals-mammals~ب', 'بعير'), 'بعير');
+  assert.equal(hit('animals-mammals~ب', 'جمل'), null);
+  assert.equal(hit('animals-mammals~ب', 'أسد'), null);
+  assert.equal(hit('geo-arab', 'مصر'), 'مصر');
+  assert.equal(hit('geo-arab', 'فرنسا'), null);
+});
+
 test('an equally close match to two answers is not guessed', () => {
   // "الين" is one letter from both الصين and اليمن
   assert.equal(hit('geo-countries', 'الين'), null);

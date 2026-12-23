@@ -13,15 +13,14 @@ function game(settings = {}, n = 3) {
 }
 const fresh = (g) => g.prompt.entries.find((x) => !g.used.includes(x.id) && x.tier === 1) || g.prompt.entries.find((x) => !g.used.includes(x.id));
 
-test('defaults: 3 hearts, fuse 10-30 s, 8 s minimum turn, 300 points per heart', () => {
+test('defaults: 3 hearts, 20 s a turn, 300 points per heart', () => {
   const g = game();
   assert.ok(g.players.every((p) => p.lives === 3));
   assert.deepEqual(
-    { turnMax: g.settings.turnMax, minTurn: g.settings.minTurn, maxLives: g.settings.maxLives, meterTarget: g.settings.meterTarget },
-    { turnMax: 30, minTurn: 8, maxLives: 5, meterTarget: 300 },
+    { turnMax: g.settings.turnMax, maxLives: g.settings.maxLives, meterTarget: g.settings.meterTarget },
+    { turnMax: 20, maxLives: 5, meterTarget: 300 },
   );
-  const fuse = g.fuseEnd - COUNTDOWN_MS;
-  assert.ok(fuse >= 10000 && fuse <= 30000);
+  assert.equal(g.fuseEnd - COUNTDOWN_MS, 20000);
 });
 
 test('nobody can answer during the 3 s countdown', () => {
@@ -30,14 +29,35 @@ test('nobody can answer during the 3 s countdown', () => {
   assert.equal(submit(g, g.turn, fresh(g).names[0], COUNTDOWN_MS + 1).ok, true);
 });
 
-test('passing keeps the remaining fuse, but never less than the minimum turn', () => {
+test('every player gets a full timer of their own when the wolf reaches them', () => {
   const g = game();
+  const full = g.settings.turnMax * 1000;
+  assert.equal(g.fuseEnd - COUNTDOWN_MS, full);
   const t = g.fuseEnd - 2000; // 2 s left
   submit(g, g.turn, fresh(g).names[0], t);
-  assert.equal(g.fuseEnd - t, 8000);
-  const t2 = t + 1000; // 7 s left -> back to 8
-  submit(g, g.turn, fresh(g).names[0], t2);
-  assert.equal(g.fuseEnd - t2, 8000);
+  assert.equal(g.fuseEnd - t, full);
+  submit(g, g.turn, fresh(g).names[0], t + 1000);
+  assert.equal(g.fuseEnd - (t + 1000), full);
+});
+
+test('a question already asked is not asked again in the next game', () => {
+  const g = game();
+  const seen = [g.prompt.id];
+  for (let i = 0; i < 20; i++) {
+    tick(g, g.fuseEnd);
+    if (g.phase === 'over') { rematch(g); assert.ok(start(g, g.clock)); }
+    seen.push(g.prompt.id);
+  }
+  assert.equal(new Set(seen).size, seen.length);
+});
+
+test('two questions in a row come from different categories', () => {
+  const g = game({ lives: 9, maxLives: 9 });
+  for (let i = 0; i < 15; i++) {
+    const before = g.category.id;
+    tick(g, g.fuseEnd);
+    assert.notEqual(g.category.id, before);
+  }
 });
 
 test('a pop costs a heart, then a new question, a new fuse and a short freeze', () => {
@@ -98,9 +118,8 @@ test('last player standing wins; placings follow the order players went out', ()
 test('host settings are clamped to their ranges', () => {
   const g = createGame({});
   addPlayer(g, { id: 'a', nick: 'A' });
-  configure(g, { turnMax: 5, minTurn: 99, maxLives: 2, lives: 9, meterTarget: 77 });
+  configure(g, { turnMax: 5, maxLives: 2, lives: 9, meterTarget: 77 });
   assert.equal(g.settings.turnMax, 10);
-  assert.equal(g.settings.minTurn, 15);
   assert.equal(g.settings.maxLives, 2);
   assert.equal(g.settings.lives, 2);
   assert.equal(g.settings.meterTarget, 100);
@@ -112,14 +131,14 @@ test('only the player holding the wolf can answer', () => {
   assert.equal(submit(g, other, fresh(g).names[0], COUNTDOWN_MS + 1).reason, 'not_turn');
 });
 
-test('if the holder leaves, the wolf moves on with at least the minimum turn', () => {
+test('if the holder leaves, the next player starts with a full timer', () => {
   const g = game();
   const t = g.fuseEnd - 1000;
   const holder = g.turn;
   removePlayer(g, holder, t);
   assert.notEqual(g.turn, holder);
   assert.ok(g.players.some((p) => p.id === g.turn && p.alive));
-  assert.ok(g.fuseEnd - t >= g.settings.minTurn * 1000);
+  assert.equal(g.fuseEnd - t, g.settings.turnMax * 1000);
   assert.equal(g.phase, 'round');
 });
 

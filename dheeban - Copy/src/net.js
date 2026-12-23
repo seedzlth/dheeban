@@ -61,6 +61,8 @@ export function createNet(room, opts = {}) {
   const tickMs = opts.tickMs ?? 250;
   const discoverMs = opts.discoverMs ?? 3000;
   const betweenMs = opts.betweenMs ?? 6000;
+  // Questions this browser has already asked, so a new room does not start over with them.
+  const memory = opts.memory || { load: () => [], save: () => {} };
 
   const listeners = new Set();
   let ctx = null;
@@ -102,6 +104,7 @@ export function createNet(room, opts = {}) {
     const g = ctx.game;
     if (g.seq !== ctx.lastSeq) {
       ctx.lastSeq = g.seq;
+      memory.save(g.usedPromptIds.slice(-500));
       const st = fit({ ...publicState(g), pub: ctx.isPublic });
       ctx.state = st;
       Promise.resolve(ctx.nroom.presence({ st })).catch(() => {});
@@ -239,6 +242,7 @@ export function createNet(room, opts = {}) {
       if (first === ctx.me) {
         ctx.isPublic = !!(ctx.state && ctx.state.pub);
         const g = ctx.state ? restoreGame(ctx.state, rng, CATEGORIES, now()) : createGame({}, rng);
+        g.usedPromptIds = [...new Set([...memory.load(), ...g.usedPromptIds])];
         becomeHost(g, players);
         hostSync(players);
       } else {
@@ -275,6 +279,7 @@ export function createNet(room, opts = {}) {
     if (!self || ctx !== mine) return { ok: false, reason: 'offline' };
     mine.me = self.peer;
     const g = createGame(settings, rng);
+    g.usedPromptIds = memory.load();
     addPlayer(g, { id: mine.me, nick: profile.nick, avatar: profile.avatar, tag: seatTag(profile.pid) });
     await nroom.presence({ p: presenceOf(profile) });
     becomeHost(g, []);
