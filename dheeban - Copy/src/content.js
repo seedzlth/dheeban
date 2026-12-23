@@ -664,7 +664,7 @@ export const CATEGORIES = [
   },
   {
     id: 'animals',
-    title: 'الحيوانات',
+    title: 'الحيوانات والنباتات',
     prompts: [
       prompt('animals-mammals', 'اذكر أي حيوان', glob.worldAnimals, mammals, extra.moreAnimals, birds, glob.worldBirds, reptiles, glob.worldBugs, sea, glob.worldSea, extra.gulfAnimals, extra.gulfReptiles),
       prompt('animals-birds', 'اذكر طائراً', birds, glob.worldBirds),

@@ -202,6 +202,7 @@ function dune(which) {
 // The chase under the question. The wolf closes in as the time runs out; an accepted answer
 // sends the runner ahead, further the rarer it was; when the time is up the wolf pounces.
 // It only shows what the game decided: it changes no timing or score.
+const FLEE_MS = 900; // matches the .runner.flee animation
 function chase() {
   const lane = h('div', { class: 'lane' });
   const hunter = wolf('hunter', 'runwolf', '0 0 224 134');
@@ -210,6 +211,7 @@ function chase() {
   const figure = (avatar, cls) => { const f = h('div', { class: `runner ${cls}` }); f.innerHTML = runnerSvg(avatar); return f; };
   let who = null;
   let cur = null;
+  let clearAt = 0; // when the runner who is fleeing has left the scene
   return {
     node,
     pounceNode: pounce,
@@ -218,16 +220,29 @@ function chase() {
       who = id;
       if (cur) cur.remove();
       cur = id ? figure(avatar, 'enter') : null;
-      if (cur) lane.append(cur);
+      if (!cur) return;
+      // One character at a time: the next one steps in once the last has run off.
+      cur.style.animationDelay = `${Math.max(150, clearAt - Date.now())}ms`;
+      lane.append(cur);
     },
     gap(ratio) { node.style.setProperty('--gap', Math.max(0, Math.min(1, ratio)).toFixed(3)); },
     flee(avatar, tier) {
+      // The fleeing figure replaces whoever is standing there.
+      lane.replaceChildren();
+      cur = null;
+      who = null;
+      clearAt = Date.now() + FLEE_MS;
       const f = figure(avatar, `flee t${tier}`);
       f.append(h('i', { class: 'dust' }));
       lane.append(f);
-      setTimeout(() => f.remove(), 1700);
+      setTimeout(() => f.remove(), FLEE_MS);
     },
     pounce() {
+      // The one who was caught is gone, and the next steps in after the wolf has left.
+      lane.replaceChildren();
+      cur = null;
+      who = null;
+      clearAt = Date.now() + 1150;
       pounce.classList.remove('go');
       void pounce.offsetWidth;
       pounce.classList.add('go');
@@ -1132,6 +1147,7 @@ function dailyScreen(p) {
       if (res.tier === 3) confetti(20);
       dailyToast(`${res.name} +${nf(res.points)}${res.tier === 3 ? ` ${T.rare2}` : ''}`, 'ok');
       r.chase.flee(profile.avatar, res.tier);
+      r.chase.run('me', profile.avatar);
       r.rarity.show(res.tier);
       paintDaily();
     } else if (res.reason !== 'empty') {

@@ -261,19 +261,19 @@ button, input { font: inherit; color: inherit; }
 .wolf-stage .dune.far { height: 78px; }
 .wolf-stage .dune.near { height: 62px; bottom: -1px; }
 .lane { position: absolute; inset: 0; }
-.runner { --at: 38%; position: absolute; left: var(--at); bottom: 10px; width: 62px; height: 103px; }
+.runner { --at: 24%; position: absolute; left: var(--at); bottom: 10px; width: 62px; height: 103px; }
 .runner svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-6deg); animation: jog .38s ease-in-out infinite; }
 .runner .leg { transform-box: fill-box; transform-origin: 50% 0; animation: stride .38s ease-in-out infinite alternate; }
 .runner .leg.l2 { animation-direction: alternate-reverse; }
 .runner.enter { animation: hop-in .45s cubic-bezier(.3, 1.4, .5, 1) .15s backwards; }
 /* The one who just answered runs ahead: a few steps, a good stretch, or clean over the dune. */
-.runner.flee { z-index: 1; --to: 26%; animation: flee 1.6s cubic-bezier(.2, .7, .3, 1) forwards; }
-.runner.flee.t2 { --to: 11%; }
+.runner.flee { z-index: 1; --to: 12%; animation: flee .9s cubic-bezier(.2, .7, .3, 1) forwards; }
+.runner.flee.t2 { --to: 1%; }
 .runner.flee.t3 { --to: -34%; }
 .runner.flee.t3 svg, .runner.flee.t3 .leg { animation-duration: .2s; }
 .dust { position: absolute; left: 80%; bottom: 2px; width: 46px; height: 16px; background: radial-gradient(circle at 20% 60%, #FFD9A0 0 7px, transparent 8px), radial-gradient(circle at 55% 40%, #FFD9A0 0 5px, transparent 6px), radial-gradient(circle at 85% 70%, #FFD9A0 0 3px, transparent 4px); opacity: .8; }
 .flee.t3 .dust { width: 92px; }
-.hunter { position: absolute; bottom: 8px; left: calc(38% + 48px + var(--gap, 1) * (62% - 48px)); width: 124px; height: 74px; overflow: visible; transition: left .12s linear; animation: lope .42s ease-in-out infinite; }
+.hunter { position: absolute; bottom: 8px; left: calc(24% + 48px + var(--gap, 1) * (76% - 48px - 116px)); width: 124px; height: 74px; overflow: visible; transition: left .12s linear; animation: lope .42s ease-in-out infinite; }
 #runwolf .fore, #runwolf .hind { transform-box: fill-box; transform-origin: 70% 0; animation: gallop .21s ease-in-out infinite alternate; }
 #runwolf .hind { transform-origin: 20% 0; animation-direction: alternate-reverse; }
 .moon[data-level="4"] .hunter, .moon[data-level="5"] .hunter { --eye: #FF3B2B; }
@@ -434,7 +434,7 @@ button, input { font: inherit; color: inherit; }
   .wolf-stage .dune.far { height: 120px; }
   .wolf-stage .dune.near { height: 92px; }
   .runner { width: 92px; height: 153px; bottom: 14px; }
-  .hunter { width: 196px; height: 117px; bottom: 12px; left: calc(38% + 76px + var(--gap, 1) * (62% - 76px)); }
+  .hunter { width: 196px; height: 117px; bottom: 12px; left: calc(24% + 76px + var(--gap, 1) * (76% - 76px - 184px)); }
   .answer-form .input, .answer-form .btn { min-height: 64px; font-size: 1.25rem; }
   .answer-form .btn { min-width: 140px; }
   .game-side { position: sticky; inset-block-start: 16px; }
