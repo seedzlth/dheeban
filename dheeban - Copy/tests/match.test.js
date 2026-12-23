@@ -142,3 +142,37 @@ test('the whole bank stays unambiguous and rejects unrelated words', () => {
   }
   assert.ok(wrong / total < 0.02, `unrelated words accepted: ${(100 * wrong / total).toFixed(2)}%`);
 });
+
+const allPrompts = CATEGORIES.flatMap((c) => c.prompts);
+const has = (p, name) => p.entries.find((e) => e.names.includes(name));
+
+test('letter questions: أ, إ at the start of a name are not the article', () => {
+  for (const [id, name, other] of [['geo-countries', 'ألمانيا', 'م'], ['geo-countries', 'ألبانيا', 'ب'], ['names-boys', 'إلياس', 'ي']]) {
+    assert.ok(has(P(`${id}~ا`), name), `${name} belongs under ا`);
+    const wrong = P(`${id}~${other}`);
+    assert.ok(!wrong || !has(wrong, name), `${name} is not under ${other}`);
+  }
+});
+
+test('a real word is not taken for a different one', () => {
+  assert.equal(hit('animals-mammals', 'كركدن'), 'وحيد القرن');
+  assert.equal(hit('food-spices', 'فلفل اسمر'), 'فلفل أسود');
+  assert.equal(hit('life-clothes', 'دبلة'), 'خاتم');
+  assert.equal(hit('food-dishes', 'رمان'), null); // not رامن
+  assert.equal(hit('geo-countries', 'جزار'), null); // not الجزائر
+});
+
+test('ordinary spelling variants are still accepted', () => {
+  const found = (name) => allPrompts.filter((p) => has(p, name));
+  for (const [typed, listed] of [['سليق', 'ساليق'], ['يانسون', 'ينسون'], ['ميندي', 'مندي'], ['مريمية', 'ميرمية']]) {
+    for (const p of found(listed)) assert.ok(matchAnswer(typed, p.entries), `${typed} in ${p.id}`);
+  }
+});
+
+test('two words for one thing count once', () => {
+  for (const [a, b] of [['أفعى', 'حنش'], ['سحلية', 'عظاءة'], ['مقلمة', 'محفظة أقلام'], ['كسر عضم', 'كسر عظم'], ['كريكيت', 'كريكت']]) {
+    const both = allPrompts.filter((p) => has(p, a) && has(p, b));
+    assert.ok(both.length, `${a} and ${b} are listed together somewhere`);
+    for (const p of both) assert.equal(has(p, a).id, has(p, b).id, `${a} / ${b} in ${p.id}`);
+  }
+});

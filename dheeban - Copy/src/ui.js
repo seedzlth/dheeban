@@ -763,15 +763,14 @@ function gameScreen(v) {
   r.players = h('ul', { class: 'players' });
   r.strip = h('ul', { class: 'pstrip', 'aria-label': T.lobbyPlayers });
   r.used = h('div', { class: 'used' });
-  r.pick = h('section', { class: 'stack', hidden: true });
+  r.pick = h('section', { class: 'stack pick', hidden: true });
   r.overlay = h('div', { class: 'overlay', hidden: true });
   G = r;
   return h('div', { class: 'stack' },
     topbar(true),
     h('div', { class: 'game-grid' },
       h('div', { class: 'game-main' },
-        h('div', { class: 'stage' }, r.strip, r.moon, r.form, r.toast, r.rarity),
-        r.pick,
+        h('div', { class: 'stage' }, r.strip, r.pick, r.moon, r.form, r.toast, r.rarity),
         h('section', null, h('h3', { class: 'section-title' }, T.usedTitle), r.used)),
       h('section', { class: 'game-side' }, h('h3', { class: 'section-title' }, T.lobbyPlayers), r.players)),
     r.overlay);
@@ -884,14 +883,17 @@ function patchPick(s, me, myId) {
   G.pick.hidden = !show;
   if (!show) return;
   const chosen = (s.votes || {})[myId] || '';
-  const key = `${cats.map((c) => c.id).join()}|${chosen}`;
-  if (G.pick.dataset.key === key) return; // keep the buttons in place so a tap is not lost
-  G.pick.dataset.key = key;
-  G.pick.replaceChildren(
-    h('h3', { class: 'section-title' }, T.pickCat),
-    h('div', { class: 'chips' }, cats.map((c) => h('button', {
-      class: 'chip', type: 'button', 'aria-pressed': String(c.id === chosen), onclick: () => net.sendVote(c.id),
-    }, c.title))));
+  // The buttons stay in place (a tap is not lost, the row keeps its scroll); only the mark moves.
+  const key = cats.map((c) => c.id).join();
+  if (G.pick.dataset.key !== key) {
+    G.pick.dataset.key = key;
+    G.pick.replaceChildren(
+      h('h3', { class: 'section-title' }, T.pickCat),
+      h('div', { class: 'chips' }, cats.map((c) => h('button', {
+        class: 'chip', type: 'button', 'data-cat': c.id, onclick: () => net.sendVote(c.id),
+      }, c.title))));
+  }
+  for (const b of G.pick.querySelectorAll('.chip')) b.setAttribute('aria-pressed', String(b.dataset.cat === chosen));
 }
 
 function patchGame(v) {
@@ -912,6 +914,7 @@ function patchGame(v) {
   G.used.replaceChildren(...(s.used.length ? s.used.map((n) => h('span', { class: 'chip' }, n)) : [h('span', { class: 'muted small' }, T.usedEmpty)]));
 
   patchPick(s, me, v.me);
+  G.form.hidden = !!me && !me.alive; // knocked out or watching: nothing to type
 
   if (myTurn && !wasMyTurn) { sounds.turn(); G.input.focus({ preventScroll: true }); }
   wasMyTurn = myTurn;
@@ -983,12 +986,17 @@ async function leaveRoom() {
   if (screenKey !== 'home') showHome();
 }
 
+const HOWL_MS = 1200; // long enough to see the wolf pounce
+let howlTimer = null;
+function endHowl() { clearTimeout(howlTimer); howlTimer = null; }
+
 function onView(v) {
   view = v;
   setStatus();
   if (screenKey.startsWith('daily')) return;
   const s = v.state;
   if (!v.code || !s) {
+    endHowl();
     setWarn(false);
     if (screenKey !== 'home') { roomKey = ''; G = null; showHome(); }
     const why = net.takeNotice();
@@ -1004,6 +1012,17 @@ function onView(v) {
     wasMyTurn = false;
     setHash(v.code);
     sounds.join();
+  }
+  if (s.phase !== 'over') endHowl();
+  else if (howlTimer) return;
+  else if (G && s.last && s.last.type === 'pop' && s.last.seq !== seenLast) {
+    // The game ended on a howl: keep the game on screen while the wolf pounces, then the results.
+    handleEvents(v);
+    G.form.hidden = true;
+    G.pick.hidden = true;
+    G.strip.replaceChildren(...s.players.map((p) => stripChip(p, v, false)));
+    howlTimer = setTimeout(() => { howlTimer = null; if (view) onView(view); }, HOWL_MS);
+    return;
   }
   if (s.phase === 'lobby') {
     setWarn(false);
@@ -1240,7 +1259,7 @@ function showDailyResults(rec, practice) {
       practice ? null : h('pre', { class: 'share-preview', dir: 'rtl' }, text),
       h('div', { class: 'row center' },
         ...(practice ? [] : shareButtons(text, siteUrl(), note)),
-        h('button', { class: 'btn alt small', type: 'button', onclick: () => { stopDaily(); if (!profile.nick) { showHome(); home.nick.focus(); return; } begin('private'); } }, T.challengeFriends),
+        h('button', { class: 'btn alt small', type: 'button', onclick: () => { exitDaily(); if (!profile.nick) { home.nick.focus(); return; } begin('private'); } }, T.challengeFriends),
         h('button', { class: 'btn alt small', type: 'button', onclick: () => { unlock(); startDaily(true); } }, T.practice),
         h('button', { class: 'btn ghost small', type: 'button', onclick: exitDaily }, T.toHome)),
       note),

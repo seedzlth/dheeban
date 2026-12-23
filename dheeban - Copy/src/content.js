@@ -3,12 +3,21 @@
 // Several raw banks can feed one prompt; the same answer appearing twice is merged.
 // English names from english.js are attached to each answer.
 
-import { normalizeAr } from './normalize.js';
+import { normalizeAr, initialOf, knownWords } from './normalize.js';
+import { SAME, ALSO } from './synonyms.js';
 import * as more from './content-more.js';
 import * as glob from './content-global.js';
 import * as extra from './content-extra.js';
 import * as topics from './content-topics.js';
 import { EN } from './english.js';
+
+// The same names come up in many places while the questions are built: each is normalised once.
+const normalised = new Map();
+function norm(name) {
+  let key = normalised.get(name);
+  if (key === undefined) normalised.set(name, (key = normalizeAr(name)));
+  return key;
+}
 
 const enMap = new Map();
 for (const line of EN.split('\n')) {
@@ -17,7 +26,7 @@ for (const line of EN.split('\n')) {
   const left = line.slice(0, i).trim();
   const c = left.indexOf(':');
   const scope = c > 0 ? left.slice(0, c) : '';
-  const key = normalizeAr(c > 0 ? left.slice(c + 1) : left);
+  const key = norm(c > 0 ? left.slice(c + 1) : left);
   const k = scope ? `${scope}:${key}` : key;
   enMap.set(k, [...(enMap.get(k) || []), ...line.slice(i + 1).split('|').map((x) => x.trim()).filter(Boolean)]);
 }
@@ -28,10 +37,10 @@ function prompt(id, text, ...raws) {
   for (const line of raws.join('\n').split('\n').map((l) => l.trim()).filter(Boolean)) {
     const [names, tier, region] = line.split(':');
     const list = names.split('|').map((n) => n.trim()).filter(Boolean);
-    const own = list.map(normalizeAr);
+    const own = list.map(norm);
     const en = own.map((k) => enMap.get(`${id}:${k}`)).find(Boolean) || own.map((k) => enMap.get(k)).find(Boolean);
     if (en) list.push(...en);
-    const keys = list.map(normalizeAr);
+    const keys = list.map(norm);
     let e = keys.map((k) => owner.get(k)).find(Boolean);
     if (!e) {
       e = { id: `${id}-${entries.length}`, names: [], tier: Number(tier) || 2, region };
@@ -811,14 +820,45 @@ export const CATEGORIES = [
 // Names are matched as typed: see matchAnswer.
 for (const p of CATEGORIES.find((c) => c.id === 'names').prompts) for (const e of p.entries) e.strict = true;
 
+// ---------- one answer per thing ----------
+const lines = (text) => text.trim().split('\n').map((l) => l.split('،'));
+const groupOf = new Map(); // normalized word -> its line in SAME
+lines(SAME).forEach((words, i) => words.forEach((w) => groupOf.set(norm(w), i)));
+const also = lines(ALSO).map(([word, ...others]) => [norm(word), others]);
+
+// Merges the entries of a question that say the same thing, and adds the other spellings.
+function tidy(p, merge) {
+  const kept = new Map(); // line in SAME -> entry
+  const owned = new Set();
+  p.entries = p.entries.filter((e) => {
+    const keys = e.names.map(norm);
+    keys.forEach((k) => owned.add(k));
+    const group = merge ? keys.map((k) => groupOf.get(k)).find((g) => g !== undefined) : undefined;
+    if (group === undefined) return true;
+    const first = kept.get(group);
+    if (!first) { kept.set(group, e); return true; }
+    first.names.push(...e.names);
+    first.tier = Math.min(first.tier, e.tier);
+    return false;
+  });
+  for (const [word, others] of also) {
+    const extra = others.filter((o) => !owned.has(norm(o)));
+    if (!extra.length || !owned.has(word)) continue;
+    p.entries.find((e) => e.names.some((n) => norm(n) === word)).names.push(...extra);
+  }
+  for (const e of p.entries) for (const n of e.names) knownWords.add(norm(n));
+}
+// Different people's names are different answers.
+for (const c of CATEGORIES) for (const p of c.prompts) tidy(p, c.id !== 'names');
+
 // ---------- questions built from the banks above ----------
 const find = (id) => CATEGORIES.flatMap((c) => c.prompts).find((p) => p.id === id);
 
 // Countries by part of the world.
 const region = (id, text, list) => {
-  const wanted = new Set(list.split('،').map((n) => normalizeAr(n)));
+  const wanted = new Set(list.split('،').map((n) => norm(n)));
   const from = find(id.startsWith('cap-') ? 'geo-capitals' : 'geo-countries');
-  return { id, text, entries: from.entries.filter((e) => e.names.some((n) => wanted.has(normalizeAr(n)))) };
+  return { id, text, entries: from.entries.filter((e) => e.names.some((n) => wanted.has(norm(n)))) };
 };
 find('geo-countries') && CATEGORIES.find((c) => c.id === 'geo').prompts.push(
   region('geo-arab', 'اذكر دولة عربية', 'السعودية،الإمارات،الكويت،قطر،البحرين،عمان،مصر،السودان،العراق،سوريا،الأردن،لبنان،فلسطين،اليمن،المغرب،الجزائر،تونس،ليبيا،موريتانيا،الصومال،جيبوتي،جزر القمر'),
@@ -846,12 +886,25 @@ const MIN_LETTER_ANSWERS = 15;
 CATEGORIES.push({
   id: 'letters',
   title: 'تحدي الحروف',
-  prompts: BY_LETTER.flatMap(([id, ask]) => Object.entries(LETTERS).flatMap(([letter, name]) => {
-    const entries = find(id).entries.flatMap((e) => {
-      const starting = e.names.filter((n) => ARABIC.test(n) && normalizeAr(n).startsWith(letter));
-      // Other-language names stay with their answer; only the Arabic ones have to start right.
-      return starting.length ? [{ ...e, names: [...starting, ...e.names.filter((n) => !ARABIC.test(n))] }] : [];
+  prompts: BY_LETTER.flatMap(([id, ask]) => {
+    // Each name is read once and filed under its first letter.
+    const byLetter = new Map();
+    for (const e of find(id).entries) {
+      const arabic = new Map(); // letter -> this answer's names that start with it
+      const rest = []; // other-language names stay with their answer
+      for (const n of e.names) {
+        if (!ARABIC.test(n)) { rest.push(n); continue; }
+        const letter = initialOf(n, norm);
+        arabic.set(letter, [...(arabic.get(letter) || []), n]);
+      }
+      for (const [letter, starting] of arabic) {
+        if (!byLetter.has(letter)) byLetter.set(letter, []);
+        byLetter.get(letter).push({ ...e, names: [...starting, ...rest] });
+      }
+    }
+    return Object.entries(LETTERS).flatMap(([letter, name]) => {
+      const entries = byLetter.get(letter) || [];
+      return entries.length >= MIN_LETTER_ANSWERS ? [{ id: `${id}~${letter}`, text: `${ask} بحرف ${name}`, entries }] : [];
     });
-    return entries.length >= MIN_LETTER_ANSWERS ? [{ id: `${id}~${letter}`, text: `${ask} بحرف ${name}`, entries }] : [];
-  })),
+  }),
 });

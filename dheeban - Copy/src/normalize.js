@@ -5,9 +5,12 @@ const TASHKEEL = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 const TATWEEL = /\u0640/g;
 const ALEF_FORMS = /[\u0622\u0623\u0625\u0671]/g;
 const LATIN = /[a-z]/;
+const PLAIN_AR = /^[\u0621-\u063A\u0641-\u064A ]*$/;
 
 export function normalizeAr(input) {
-  let s = String(input ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC').toLowerCase();
+  let s = String(input ?? '');
+  // Plain Arabic letters come out of the Unicode round trip unchanged, so they skip it.
+  if (!PLAIN_AR.test(s)) s = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC').toLowerCase();
   s = s
     .replace(TASHKEEL, '')
     .replace(TATWEEL, '')
@@ -127,6 +130,17 @@ function formsOf(entry) {
 // `used` (optional): ids already said. The closest answer wins; when two different answers are
 // equally close the one not said yet wins, and if that still leaves a tie nothing is accepted
 // (better to ask for a clearer spelling than to accept the wrong answer).
+// Every answer anywhere in the game, normalised (content.js fills it). A word in here is a word in
+// its own right and is never "corrected" into a different one: رمان is not a misspelt رامن.
+export const knownWords = new Set();
+// A missing or spare ة / ا at the end is still the same word.
+const stem = (s) => s.replace(/[ها]$/, '');
+
+// The letter a name starts with. The article "ال" does not count, but أل / إل is not the article.
+export function initialOf(name, normalize = normalizeAr) {
+  return /^(?:[أإآ]|اليسع)/.test(name) ? 'ا' : normalize(name)[0];
+}
+
 export function matchAnswer(input, entries, used) {
   const key = normalizeAr(input);
   if (!key) return null;
@@ -151,6 +165,7 @@ export function matchAnswer(input, entries, used) {
   };
 
   // 2) typos in the same script
+  const real = knownWords.has(key);
   const klen = Array.from(compact).length;
   const typos = [];
   for (const e of entries) {
@@ -160,6 +175,7 @@ export function matchAnswer(input, entries, used) {
     for (const k of formsOf(e).compact) {
       const n = Array.from(k).length;
       if (Math.abs(n - klen) > allowedTypos(n)) continue;
+      if (real && stem(k) !== stem(compact)) continue;
       // Few people miss the first letter of a short word: a different one is a different word
       // (two swapped letters are still a slip).
       if (n <= 5 && k[0] !== compact[0] && !(k[0] === compact[1] && k[1] === compact[0])) continue;
@@ -193,7 +209,7 @@ export function matchAnswer(input, entries, used) {
   const keyLatin = LATIN.test(key);
   const sk = keyLatin ? latinSkeleton(key) : arSkeleton(key);
   const slen = Array.from(sk).length;
-  if (slen < 3) return null;
+  if (slen < 3 || real) return null;
   const sounds = [];
   for (const e of entries) {
     let d = Infinity;
