@@ -501,6 +501,17 @@ button, input { font: inherit; color: inherit; }
   .moon .turn { font-size: 1rem; }
   .moon .alarm { font-size: .9rem; }
 }
+/* Keyboard open (src/keyboard.js): the chase gives its height to the question and the message. */
+[data-kb="open"] { padding-bottom: 60vh; }
+[data-kb="open"] .stage { gap: 6px; }
+[data-kb="open"] .moon .prompt { font-size: clamp(1.4rem, 6vw, 2rem); }
+[data-kb="open"] .moon .turn { font-size: 1rem; min-height: 0; }
+[data-kb="open"] .wolf-stage { --scene: clamp(0px, calc(var(--seen-h, 400px) - 264px), 118px); --figure: clamp(0px, calc(var(--scene) - 6px), 60px); height: var(--scene); margin-top: 0; }
+[data-kb="open"] .wolf-stage .sun { width: 48px; height: 48px; left: calc(50% - 24px); top: auto; bottom: 24px; }
+[data-kb="open"] .wolf-stage .runner { width: calc(var(--figure) * .6); height: var(--figure); bottom: 2px; }
+[data-kb="open"] .wolf-stage .hunter { width: calc(var(--figure) * 1.27); height: calc(var(--figure) * .75); bottom: 2px; }
+[data-kb="open"] .ground { padding-block: 0 8px; }
+[data-kb="open"] .moon .alarm { font-size: .9rem; }
 /* Narrow phones: the top bar stays on one line. */
 @media (max-width: 360px) {
   .topbar .brand-mini { font-size: 1.35rem; }
