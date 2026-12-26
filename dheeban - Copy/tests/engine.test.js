@@ -165,6 +165,57 @@ test('a new host keeps the question, the turn and the answers already given', ()
   assert.ok(left >= 10000 && left <= 30000);
 });
 
+// What a new host gets: the published state after a trip through the relay as JSON.
+const handOver = (g) => restoreGame(JSON.parse(JSON.stringify(publicState(g))), () => 0.5, undefined, g.clock);
+
+test('questions asked before the host changes are not asked again by the new host', () => {
+  const g = game({ lives: 9, maxLives: 9 });
+  const seen = [g.prompt.id];
+  for (let i = 0; i < 4; i++) { tick(g, g.fuseEnd); seen.push(g.prompt.id); }
+  // a second handover checks that the new host passes the list on too
+  const h = handOver(g);
+  for (let i = 0; i < 5; i++) { tick(h, h.fuseEnd); seen.push(h.prompt.id); }
+  const k = handOver(h);
+  for (let i = 0; i < 5; i++) { tick(k, k.fuseEnd); seen.push(k.prompt.id); }
+  assert.equal(k.phase, 'round');
+  assert.equal(new Set(seen).size, 15, seen.join(' '));
+});
+
+test('questions asked in an earlier game of the room survive a host change in the lobby', () => {
+  const g = game({ lives: 1 }, 2);
+  const first = g.prompt.id;
+  tick(g, g.fuseEnd);
+  assert.equal(g.phase, 'over');
+  rematch(g);
+  assert.deepEqual(handOver(g).usedPromptIds, [first]);
+});
+
+test("the published state gives away neither upcoming questions nor the host's own history", () => {
+  const g = createGame({ lives: 9, maxLives: 9 }, () => 0.5);
+  g.usedPromptIds = ['food-dishes', 'food-sweets']; // from this browser's earlier rooms
+  for (const id of ['a', 'b']) addPlayer(g, { id, nick: id });
+  start(g, 0);
+  const seen = [g.prompt.id];
+  for (let i = 0; i < 4; i++) { tick(g, g.fuseEnd); seen.push(g.prompt.id); }
+  assert.deepEqual(handOver(g).usedPromptIds.sort(), seen.sort());
+});
+
+test('once every question was asked, the round-again list is what gets handed over', () => {
+  const g = game({ lives: 9, maxLives: 9, categories: ['names'] }); // 2 questions
+  tick(g, g.fuseEnd);
+  tick(g, g.fuseEnd); // both were asked, so the list starts over
+  assert.deepEqual(handOver(g).usedPromptIds, [g.prompt.id]);
+});
+
+test('a missing or malformed asked list still restores the current question', () => {
+  const g = game();
+  for (const asked of [undefined, null, 7, '', 'zz', 'f'.repeat(5000)]) {
+    const h = restoreGame({ ...publicState(g), asked }, () => 0.5);
+    assert.equal(h.prompt.id, g.prompt.id);
+    assert.deepEqual(h.usedPromptIds, [g.prompt.id]);
+  }
+});
+
 test('offensive nicknames are replaced, ordinary ones kept', async () => {
   const { isOffensive } = await import('../src/blocklist.js');
   for (const bad of ['شرموط', 'ش ر م و ط', 'Fuuuck you', 'كس', 'B.i.t.c.h']) assert.equal(isOffensive(bad), true, bad);

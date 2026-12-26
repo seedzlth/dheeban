@@ -69,6 +69,7 @@ export function createGame(settings = {}, rng = Math.random, bank = CATEGORIES) 
     used: [],
     usedNames: [],
     usedPromptIds: [],
+    roomPromptIds: [], // the ones asked in this room; usedPromptIds may also hold the host's own history
     kicked: [],  // connection ids the host removed (they are told, and not seated again)
     banned: [],  // their seat tags, so a reload does not bring them back
     promptNo: 0,
@@ -133,6 +134,30 @@ export function vote(g, id, categoryId) {
   return true;
 }
 
+// The questions this room was asked, as one bit per question of the bank (in hex). It is
+// published so the next host does not repeat them, and it is short because a presence has little
+// room. Players have seen all of these; the host's own history is left out, as it would narrow
+// down what comes next.
+const promptIds = (bank) => bank.flatMap((c) => c.prompts.map((p) => p.id));
+
+function packAsked(g) {
+  const asked = new Set(g.roomPromptIds);
+  const ids = promptIds(g.bank);
+  let hex = '';
+  for (let i = 0; i < ids.length; i += 4) {
+    let n = 0;
+    for (let b = 0; b < 4; b++) if (asked.has(ids[i + b])) n |= 1 << b;
+    hex += n.toString(16);
+  }
+  return hex;
+}
+
+function unpackAsked(hex, bank) {
+  const ids = promptIds(bank);
+  if (typeof hex !== 'string' || hex.length !== Math.ceil(ids.length / 4) || !/^[0-9a-f]+$/.test(hex)) return [];
+  return ids.filter((_, i) => (parseInt(hex[i >> 2], 16) >> (i % 4)) & 1);
+}
+
 function pickPrompt(g, why) {
   let pool = g.bank
     .filter((c) => g.settings.categories.includes(c.id))
@@ -147,7 +172,10 @@ function pickPrompt(g, why) {
   if (!fresh.length) {
     // Everything here was asked: forget these questions only, and go round again.
     const ids = new Set(pool.map(({ p }) => p.id));
-    if (!wanted.length) g.usedPromptIds = g.usedPromptIds.filter((id) => !ids.has(id));
+    if (!wanted.length) {
+      g.usedPromptIds = g.usedPromptIds.filter((id) => !ids.has(id));
+      g.roomPromptIds = g.roomPromptIds.filter((id) => !ids.has(id));
+    }
     fresh = pool.filter(({ p }) => p.id !== cur);
   }
   if (!fresh.length) fresh = pool;
@@ -160,6 +188,7 @@ function pickPrompt(g, why) {
   const inCat = fresh.filter((x) => x.c === cat);
   const { p, c } = inCat[Math.floor(g.rng() * inCat.length) % inCat.length];
   g.usedPromptIds.push(p.id);
+  if (!g.roomPromptIds.includes(p.id)) g.roomPromptIds.push(p.id);
   g.prompt = p;
   g.category = c;
   g.promptNo++;
@@ -399,6 +428,7 @@ export function publicState(g) {
     })),
     turn: g.turn,
     used: g.usedNames.slice(),
+    asked: packAsked(g),
     votes: { ...g.votes },
     last: g.last,
     wait: g.wait,
@@ -428,7 +458,7 @@ export function configure(g, s = {}) {
 }
 
 // Rebuild a game from a published public state (host migration). The new host
-// starts a fresh timer; answers already given stay used.
+// starts a fresh timer; answers already given stay used, and so do the questions already asked.
 export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   const g = createGame(st.settings, rng, bank);
   g.phase = st.phase === 'between' ? 'round' : st.phase;
@@ -441,12 +471,14 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
   g.result = st.result;
   g.kicked = Array.isArray(st.kicked) ? st.kicked.slice(-20) : [];
   g.banned = Array.isArray(st.banned) ? st.banned.slice(-20) : [];
+  g.roomPromptIds = unpackAsked(st.asked, bank);
   if (st.round) {
     for (const c of bank) {
       const p = c.prompts.find((x) => x.text === st.round.prompt && c.title === st.round.category);
-      if (p) { g.prompt = p; g.category = c; g.usedPromptIds = [p.id]; g.promptNo = st.round.pno || 0; g.why = st.round.why || null; }
+      if (p) { g.prompt = p; g.category = c; g.promptNo = st.round.pno || 0; g.why = st.round.why || null; }
     }
     if (g.prompt) {
+      if (!g.roomPromptIds.includes(g.prompt.id)) g.roomPromptIds.push(g.prompt.id);
       g.usedNames = (st.used || []).slice();
       g.used = g.usedNames
         .map((n) => matchAnswer(n, g.prompt.entries))
@@ -454,6 +486,7 @@ export function restoreGame(st, rng = Math.random, bank = CATEGORIES, now = 0) {
         .map((e) => e.id);
     }
   }
+  g.usedPromptIds = g.roomPromptIds.slice();
   if (g.phase === 'round') {
     if (!g.prompt) pickPrompt(g, 'start');
     if (!g.turn || !g.players.some((p) => p.id === g.turn && p.alive)) g.turn = (alive(g)[0] || {}).id || null;

@@ -145,6 +145,44 @@ test('a new room does not start with a question this browser already asked', asy
   await s.close();
 });
 
+test('when the host leaves, the next host does not repeat the questions already asked', async (t) => {
+  const s = await startServer({ port: 0, env: {} });
+  let offset = 0;
+  const clock = () => Date.now() + offset;
+  const players = [];
+  t.after(async () => {
+    for (const c of players) { await c.net.leave(); c.room.close(); }
+    await s.close();
+  });
+  for (const i of [1, 2, 3]) {
+    const room = await connectRoom(io, { url: `http://localhost:${s.port}`, transports: ['websocket'], forceNew: true, reconnection: false, onReconnect: () => {} });
+    players.push({ room, net: createNet(room, { tickMs: 50, discoverMs: 1500, now: clock, rng: () => 0 }) });
+  }
+  const [host, ...guests] = players;
+  const created = await host.net.createRoom({ lives: 9, maxLives: 9 }, { nick: 'هوست', avatar: 'rai', pid: 'asked-host-0001' });
+  for (const [i, g] of guests.entries()) {
+    assert.ok((await g.net.joinRoom(created.code, { nick: `ضيف${i}`, avatar: 'rai', pid: `asked-guest-000${i}` })).ok);
+  }
+  assert.ok(host.net.startGame());
+  const round = (c) => c.net.getView().state.round;
+  const asked = [round(host).prompt];
+  // let the wolf howl, and note the question that follows
+  const howl = async (c) => {
+    const pno = round(c).pno;
+    offset += 30000;
+    await wait(() => round(c).pno > pno);
+    asked.push(round(c).prompt);
+  };
+  for (let i = 0; i < 4; i++) await howl(host);
+  await wait(() => guests.every((g) => round(g) && round(g).prompt === asked[4]));
+
+  await host.net.leave();
+  host.room.close();
+  const next = await wait(() => guests.find((g) => g.net.getView().isHost));
+  for (let i = 0; i < 5; i++) await howl(next);
+  assert.equal(new Set(asked).size, 10, asked.join(' | '));
+});
+
 test('a kicked player is told, and cannot come back to the room', async () => {
   const s = await startServer({ port: 0, env: {} });
   const clock = () => Date.now();
