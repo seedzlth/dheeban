@@ -3,6 +3,7 @@ import { TURN_MIN, TURN_MAX, MAX_HEART_CAP, METER_STEP, MAX_METER_TARGET } from 
 import { CATEGORIES } from './content.js';
 import { CHARACTERS, characterId, characterSvg, runnerSvg } from './characters.js';
 import { sounds, isMuted, setMuted, unlock } from './audio.js';
+import { watchKeyboard } from './keyboard.js';
 import { dailyKey, dailyPrompts, judge, dailyStreak, dailyNumber, dailyGrid, msToNextDaily, DAILY_COUNT, DAILY_SECONDS } from './daily.js';
 
 // ---------- Arabic copy (every visible string lives here) ----------
@@ -305,6 +306,7 @@ let profile = {
 const home = {}; // refs to home screen elements
 let onlineCount = null; // people connected to the server right now (website only)
 let G = null;    // refs to game screen elements
+const keyboard = watchKeyboard();
 
 function mount(key, node) {
   // A new screen starts at the top; a redraw of the same one keeps the reader's place.
@@ -904,6 +906,7 @@ function patchGame(v) {
   SETTINGS = s.settings;
   G.pill.textContent = T.perAnswer(s.round.got, s.round.need);
   G.cat.textContent = s.round.category;
+  const newPrompt = G.prompt.textContent !== s.round.prompt;
   G.prompt.textContent = s.round.prompt;
   G.turn.textContent = !me ? '' : me.spectator ? T.spectator : myTurn ? T.yourTurn : holder ? T.turnOf(holder.nick) : '';
   G.chase.run(holder ? holder.id : null, holder && holder.avatar);
@@ -918,6 +921,7 @@ function patchGame(v) {
 
   if (myTurn && !wasMyTurn) { sounds.turn(); G.input.focus({ preventScroll: true }); }
   wasMyTurn = myTurn;
+  if (newPrompt) keyboard.settle(); // a longer or shorter question moves the box
 
   G.overlay.hidden = true;
 }
